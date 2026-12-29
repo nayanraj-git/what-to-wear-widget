@@ -3,7 +3,9 @@ const files=new Set(fs.readdirSync(__dirname+"/.."));
 let mode={};const g={console,Math,Date,JSON,Intl,setTimeout,encodeURIComponent,Promise,URL};
 const mk=t=>(...a)=>{const n={type:t,props:{},kids:[]};const add=x=>{if(Array.isArray(x))x.forEach(add);else if(x&&x.type&&x.kids)n.kids.push(x);else if(typeof x==="string"||typeof x==="number")(t==="Image"||t==="Icon")&&n.url===undefined?n.url=x:n.kids.push({type:"str",text:String(x),kids:[],props:{}});else if(x&&typeof x==="object")Object.assign(n.props,x)};a.forEach(add);return n};
 for(const t of "VStack HStack ZStack Grid GridRow Group Spacer Divider Text Icon Image Rectangle RoundedRectangle Circle Ellipse Capsule Path Dots Gauge Progress Chart Button Toggle Link List Header Canvas".split(" "))g[t]=mk(t);
-g.Canvas=()=>({type:"Canvas",props:{},kids:[]});
+let drew={};g.Path2D=class{moveTo(){}lineTo(){}quadraticCurveTo(){}closePath(){}};
+const fc=new Proxy({},{get:(t,k)=>k in t?t[k]:k==="getTransform"?()=>({c:0,d:1}):k==="layer"?(o,f)=>f():/create.*Gradient/.test(String(k))?()=>({n:0,addColorStop(p,c){if(!(p>=0&&p<=1.000001))fail("stop out of range",p);if(++this.n>60)fail("too many stops",this.n);if(/NaN/.test(c))fail("NaN color",c)}}):()=>{},set:(t,k,v)=>true});
+g.Canvas=(p,f)=>{const n={type:"Canvas",props:p,kids:[]};if(!drew[p.key]&&String(p.key).startsWith("p-")||/^car-/.test(p.key)&&!drew[p.key]){drew[p.key]=1;try{f(fc,p.width,p.height)}catch(e){fail("paint threw "+e.message,p.key)}}return n};
 g.storage={get:(k,d)=>d,set(){},remove(){}};
 g.location={current:async()=>{if(mode.noLoc)throw Error("no");return{latitude:43.65,longitude:-79.5,place:{city:"Toronto"}}}};
 let reply;g.fetch=async u=>{if(u.includes("githubusercontent")){if(mode.photo==="throw")throw Error("x");return{ok:mode.photo!==429,status:200}}
@@ -16,8 +18,8 @@ function wx(t,code,wind,rise){const n=72,time=[...Array(n)].map((_,i)=>base+i*36
 const mkctx=(st,fam,now,opt,loc,large)=>({state:st,family:fam,width:fams[fam][0],height:fams[fam][1],now,locale:"en-CA",timeZone:"America/Toronto",units:{temperature:"celsius",system:"metric",hours:12},isPreview:false,process:"widget",largeText:large,settings:{location:loc||"",option:opt}});
 let n=0,bad={};const fail=(k,x)=>{(bad[k]??=[]).push(x)};
 const texts=t=>{const o=[];walk(t,x=>x.type==="str"&&o.push(x.text));return o};
-function test(ctx,tag,o={}){let t;try{t=W.render(ctx)}catch(e){return fail("render threw: "+e.message,tag)}n++;const im=[],tx=texts(t);walk(t,x=>{if(x.type==="Image")im.push(x);for(const k of["width","height","font","opacity"])if(typeof x.props[k]==="number"&&!(x.props[k]>=0))fail("bad "+k,tag);if(x.props.offset&&!(Number.isFinite(x.props.offset.x)&&Number.isFinite(x.props.offset.y)))fail("bad offset",tag)});
- if(im.length>8)fail("over 8 images",tag+" "+im.length);im.forEach(i=>{if(!files.has(String(i.url).split("/").pop()))fail("photo not in repo",i.url)});
+function test(ctx,tag,o={}){let t;try{t=W.render(ctx)}catch(e){return fail("render threw: "+e.message,tag)}n++;const im=[],tx=texts(t);walk(t,x=>{if(x.type==="Image")fail("still downloads",tag);if(x.type==="Canvas"&&/^(p-|car-)/.test(x.props.key))im.push({url:x.props.key.replace(/^p-/,"").replace(/\d+x\d+$|[\d.]+x[\d.]+$/,"")});for(const k of["width","height","font","opacity"])if(typeof x.props[k]==="number"&&!(x.props[k]>=0))fail("bad "+k,tag);if(x.props.offset&&!(Number.isFinite(x.props.offset.x)&&Number.isFinite(x.props.offset.y)))fail("bad offset",tag)});
+ 
  if(tx.some(s=>/NaN|undefined|null|Infinity/.test(s)))fail("bad text",tag+tx);
  if(o.photos&&!ctx.largeText&&!im.length)fail("NO CLOTHES",tag);if(o.shapes&&!ctx.largeText){let s=0;walk(t,x=>{if(x.props.id&&String(x.props.id).startsWith("p-"))s++});if(!s)fail("NO SHAPES",tag)}
  return{im:im.map(i=>i.url.split("/").pop().replace(".png","")),tx,t}}
@@ -28,10 +30,10 @@ function test(ctx,tag,o={}){let t;try{t=W.render(ctx)}catch(e){return fail("rend
    if(f==="medium"&&op!=="My car"){for(const a of["warmer","warmer","warmer","warmer","warmer","warmer","warmer","lighter","lighter","lighter","lighter","lighter","lighter","lighter","lighter","lighter"]){const b=JSON.stringify(texts(W.render(ctx)));await W.actions[a](ctx);r=test(ctx,tag+a,{photos:1});if(JSON.stringify(r?.tx)===b&&st.msg===0)fail("tap changed nothing",tag+a)}
      const L=test({...ctx,family:"large",width:342,height:358},tag+"L");if(T<=-15&&wind===35&&L)for(const k of["toque","gloves","scarf","boots"])if(!L.im.includes(k)&&!L.tx.join().toLowerCase().includes(k))fail("winter piece missing after taps: "+k,tag)}
    if(h===13)test({...ctx,largeText:true},tag+"LT");
-   if(op==="My car")await W.actions.clear(ctx),test(ctx,tag+"clear",{photos:1});if(f==="large")await W.actions.swap(ctx),test(ctx,tag+"swap",{photos:1});
+   if(op==="My car")await W.actions.clear(ctx),test(ctx,tag+"clear",{photos:1});{await W.actions.details(ctx);const D=test(ctx,tag+"open",{photos:1});if(D){let b=0;walk(D.t,x=>{if(x.type==="Button")b++});if(!b)fail("no way back",tag);const F=D.im.length;if(F<2)fail("few pieces open",tag+D.im)}await W.actions.details(ctx);if(st.open)fail("did not close",tag)}
    for(const k in W.lockScreen){try{const t=W.lockScreen[k](ctx);if(texts(t).some(x=>/NaN|undefined/.test(x)))fail("lock text",tag)}catch(e){fail("lock threw "+e.message,tag)}}}}
  const now=(base+12*3600)*1000;reply=wx(-6,71,20,7.8);
- for(const ph of[429,"throw"]){mode={photo:ph};const s=structuredClone(W.initialState);await W.load(mkctx(s,"small",now,opts[0]));for(const f in fams)test(mkctx(s,f,now,opts[0]),"photos "+ph+" "+f,{shapes:1});mode={};await W.load(mkctx(s,"small",now,opts[0]));test(mkctx(s,"small",now,opts[0]),"recovered",{photos:1})}
+
  for(const f in fams)test(mkctx(structuredClone(W.initialState),f,now,opts[0]),"empty "+f,{photos:1});
  mode={noCity:true};{const s=structuredClone(W.initialState);await W.load(mkctx(s,"small",now,opts[0],"Zzzz"));console.log("unknown city:",test(mkctx(s,"medium",now,opts[0],"Zzzz"),"nocity",{photos:1}).tx)}
  mode={};{const s=structuredClone(W.initialState);await W.load(mkctx(s,"small",now,opts[0],"Calgary"));console.log("typed city:",s.place)}

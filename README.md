@@ -13,10 +13,13 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **Shows the outfit as photos.** Parka, trench coat, aviator, sweater, toque, gloves, scarf, boots and more.
 - **Uses the "feels like" value.** Wind chill and humidex are worked out with Environment Canada's formulas.
 - **Adjusts with a tap.** "Too cold" or "Too warm" changes one piece at a time. In severe cold it never drops the toque, gloves, scarf or boots.
+- **Opens in place.** A tap on the widget turns it to the full outfit, with every piece named. Another tap turns it back.
 - **Looks ahead.** It shows the coldest and warmest points of the day, and tomorrow's outfit in the evening.
 - **Follows the sky.** The background light changes with the time of day and with rain, snow or fog.
 - **Checks the drive.** A car view warns about ice, snow and wet roads.
 - **Works on the Lock Screen** in one colour.
+
+![The full outfit after a tap](screenshots/expanded.png)
 
 | Lock Screen | Car view |
 | --- | --- |
@@ -29,17 +32,27 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **One hero.** The coat is the largest thing in every size, because it is the biggest decision.
 - **Large tap areas.** Each half of the control takes the tap, so it works with cold hands and gloves.
 - **Each size is its own layout.** Larger sizes add information instead of scaling up the small one.
-- **It never goes blank.** If the photos can't load, the clothes are drawn as shapes. If there is no forecast yet, it says so.
+- **It never waits for a picture.** The photos are packed inside the widget, so the clothes show without a download. If there is no forecast yet, it says so.
 
 ## How it works
 
-`widget.js` holds the whole widget: weather, outfit rules, layout and drawing. It runs inside the Claude app's widget host on iOS, so it is not a standalone Xcode project.
+`widget.js` is the finished widget. The readable source is in `src/`. It runs inside the Claude app's widget host on iOS, so it is not a standalone Xcode project.
 
 | Part | Source |
 | --- | --- |
 | Forecast and city search | [Open-Meteo](https://open-meteo.com) (no key needed) |
-| Clothing and car photos | The PNG files in this repository |
+| Clothing and car photos | Packed inside `widget.js` |
 | Location | iOS, only with permission |
+
+### Fitting the photos into 64 KB
+
+A widget may be 64 KB at most, code included. The first version downloaded its photos, and on a real iPhone they didn't show. So the photos now travel inside the code:
+
+1. `tools/pack.py` cuts each piece out as an outline and shrinks the photo inside it.
+2. The photo is compressed much like a JPEG, with a small range coder on top. All the pieces together take about 21 KB.
+3. `src/photos.js` unpacks them on the phone and paints them as rows of fine gradients behind the crisp outline.
+
+To rebuild: `python3 tools/pack.py`, then `sh tools/build.sh`.
 
 ## Testing
 
@@ -47,7 +60,7 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 node tests/qa.cjs
 ```
 
-The test draws the widget across temperatures from −38° to 34°, 12 weather types, 8 times of day, every size and every setting, with repeated taps. It also covers lost photos, a failed forecast, an unknown city and refused location.
+The test draws the widget across temperatures from −38° to 34°, 12 weather types, 8 times of day, every size and every setting, with repeated taps. It also opens and closes the full outfit, and covers a failed forecast, an unknown city and refused location.
 
 ## Credits
 
