@@ -1,0 +1,34 @@
+{
+ "skill": "f578aba9.38f6158f",
+ "harness": "1.7",
+ "name": "What to Wear",
+ "prompt": "A premium, Apple-like widget that shows what to wear for the weather where I am, in Canadian conditions, with my own photos of men's clothes, a Too cold and Too warm bar where each tap changes one piece, backgrounds that follow the time of day and what is falling now, tomorrow's outfit in the evening, a Lock Screen widget, and a view of my car for the drive.",
+ "look": {
+  "idea": "What to put on now, and what changes later",
+  "hero": "The coat, as a photo",
+  "archetype": "picture",
+  "palette": "near-black with one colored light",
+  "type": "default"
+ },
+ "hosts": [
+  "api.open-meteo.com",
+  "geocoding-api.open-meteo.com",
+  "raw.githubusercontent.com"
+ ],
+ "location": true,
+ "input": true,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 30
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 60
+  }
+ ]
+}

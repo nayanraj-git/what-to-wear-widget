@@ -1,0 +1,276 @@
+__parts(); // What to Wear. One light, the person's own photos, one bar. Forecast: Open-Meteo.
+const PHOTOS = "https://raw.githubusercontent.com/nayanraj-git/what-to-wear-widget/main/"; // the photos
+let PICS = true; // false when the photos cannot be reached: the clothes are then drawn as shapes, never left out
+// Width over height of each photo.
+const RATIO = { parka: .631, puffer: .968, overcoat: .756, trench: .587, trenchnavy: .587, aviator: .887, aviator2: .88, sweater: .882, tee: .97, jeans: .397, shorts: 1.056, boots: 1.111, rainboots: 1.25, sneakers: 1.667, umbrella: 1.158, toque: 1.068, gloves: .93, scarf: 1.042, sunglasses: 2.381, cap: 1.31 };
+const NAME = { parka: "Parka", puffer: "Puffer", overcoat: "Overcoat", trench: "Trench coat", trenchnavy: "Trench coat", aviator: "Aviator", aviator2: "Aviator", sweater: "Sweater", tee: "T-shirt", jeans: "Jeans", shorts: "Shorts", boots: "Snow boots", rainboots: "Rain boots", sneakers: "Sneakers", umbrella: "Umbrella", toque: "Toque", gloves: "Gloves", scarf: "Scarf", sunglasses: "Sunglasses", cap: "Cap" };
+const COATS = ["parka", "puffer", "overcoat", "trench", "trenchnavy", "aviator", "aviator2"];
+const ORDER = [...COATS, "sweater", "tee", "jeans", "shorts", "boots", "rainboots", "sneakers", "umbrella", "toque", "gloves", "scarf", "sunglasses", "cap"];
+const low = k => (k === "tee" ? "T-shirt" : NAME[k].toLowerCase()), isCoat = k => COATS.includes(k), isInner = k => ["sweater", "tee", "jeans", "shorts"].includes(k), isShoe = k => ["boots", "rainboots", "sneakers"].includes(k);
+
+// Each kind of day has a ladder of outfits, light to warm. One tap is one rung, and one rung changes one piece.
+// at: the starting rung when driving, when walking. Below a wind chill of -10 no rung drops the toque, gloves, scarf or boots.
+const LADDER = {
+  cold: { at: [0, 0], keep: "jeans boots toque gloves scarf", r: ["parka sweater", "parka sweater tee"] },
+  snow: { at: [1, 1], keep: "jeans boots toque gloves scarf", r: ["puffer sweater", "parka sweater", "parka sweater tee"] },
+  ice: { at: [1, 1], keep: "jeans boots toque gloves", r: ["puffer tee", "puffer sweater", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf tee"] },
+  bright: { at: [1, 3], keep: "jeans boots toque gloves", r: ["aviator tee", "aviator sweater", "aviator sweater scarf", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf tee"] },
+  rain: { at: [1, 1], keep: "jeans rainboots umbrella", r: ["trench tee", "trench sweater", "trench sweater scarf", "trench sweater scarf toque", "trench sweater scarf toque gloves"] },
+  warmrain: { at: [1, 1], keep: "sneakers umbrella", r: ["tee shorts", "tee jeans", "trench tee jeans", "trench sweater jeans"] },
+  cool: { at: [1, 2], keep: "jeans sneakers", r: ["sweater", "aviator sweater", "overcoat sweater", "overcoat sweater scarf", "overcoat sweater scarf toque", "overcoat sweater scarf toque gloves"] },
+  fall: { at: [2, 3], keep: "jeans sneakers", r: ["tee", "sweater", "trench sweater", "trench sweater scarf", "overcoat sweater scarf", "overcoat sweater scarf toque", "overcoat sweater scarf toque gloves"] },
+  sun: { at: [2, 3], keep: "sneakers", r: ["tee shorts", "tee jeans", "sweater jeans", "aviator sweater jeans", "aviator sweater jeans scarf", "overcoat sweater jeans scarf"] },
+  heat: { at: [0, 0], keep: "sneakers", r: ["tee shorts", "tee jeans", "sweater jeans"] },
+};
+
+const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
+const kindOf = c => ([56, 57, 66, 67].includes(c) ? "ice" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "snow" : (c >= 51 && c <= 65) || (c >= 80 && c <= 82) || c >= 95 ? "rain" : c === 45 || c === 48 ? "fog" : "");
+const hourName = (ctx, h) => (ctx.units.hours === 24 ? String(h % 24).padStart(2, "0") + ":00" : (h % 12 || 12) + (h % 24 < 12 ? " AM" : " PM"));
+// Environment Canada's wind chill (0 °C or below) and humidex. Both are written without a degree sign.
+const feelOf = (t, wind, dew) => {
+  if (t <= 0) return [wind >= 5 ? 13.12 + .6215 * t - 11.37 * wind ** .16 + .3965 * t * wind ** .16 : t + (-1.59 + .1345 * t) / 5 * wind, 1];
+  if (t >= 20 && dew > 10) { const h = t + .5555 * (6.11 * Math.exp(5417.753 * (1 / 273.16 - 1 / (273.15 + dew))) - 10); if (h > t + 1) return [h, 1]; }
+  return [t, 0];
+};
+const show = (ctx, v, bare) => { const x = Math.round(ctx.units.temperature === "fahrenheit" ? v * 1.8 + 32 : v); return String(x).replace("-", "−") + (bare && ctx.units.temperature !== "fahrenheit" ? "" : "°"); };
+
+function facts(ctx) {
+  const s = ctx.state, mode = settingsOf(ctx).option, drive = mode !== "Outfit for walking", car = mode === "My car";
+  if (!s.at || !Array.isArray(s.t) || s.t.length < 24) return { none: true, car, part: "night", hue: "fog", title: s.missing ? "City not found" : "What to wear", falling: "" };
+  const local = ctx.now / 36e5 + s.off / 3600, t0 = Math.round((s.t0 + s.off) / 3600), today = Math.floor(local / 24), hour = Math.floor(local - today * 24), eve = hour >= 20;
+  const cell = h => { const i = h - t0; return i >= 0 && i < s.t.length ? { t: s.t[i], f: s.f[i], bare: s.b[i], c: s.c[i], uv: s.uv[i], p: s.p[i] } : null; };
+  const day = (today + (eve ? 1 : 0)) * 24, all = Array.from({ length: 14 }, (_, i) => ({ h: 7 + i, ...(cell(day + 7 + i) ?? {}) })).filter(x => typeof x.t === "number");
+  const now = eve ? cell(day + 8) : cell(today * 24 + hour), rest = all.filter(x => eve || x.h >= Math.min(hour, 17));
+  if (!now || !rest.length) return { none: true, car, part: "night", hue: "fog", title: "What to wear", falling: "" };
+  const lo = Math.min(...rest.map(x => x.f)), hi = Math.max(...rest.map(x => x.f)), wetOf = x => (kindOf(x.c) && (kindOf(x.c) === "fog" || x.p >= 35 || (!eve && x.h === hour)) ? kindOf(x.c) : "");
+  const kinds = rest.map(wetOf), any = k => kinds.includes(k), clear = rest.filter(x => x.c <= 2).length * 2 > rest.length, uv = Math.max(...rest.map(x => x.uv));
+  // the outfit
+  const key = lo <= -20 ? "cold" : any("snow") || lo <= -10 ? "snow" : any("ice") || (any("rain") && lo <= 0) ? "ice" : lo <= -2 ? "bright" : any("rain") ? (lo >= 15 ? "warmrain" : "rain") : lo >= 18 && hi >= 25 ? "heat" : lo >= 10 ? "sun" : lo >= 4 && clear ? "fall" : "cool";
+  const L = LADDER[key], at = L.at[drive ? 0 : 1], down = Math.min(3, at), up = Math.min(3, L.r.length - 1 - at), n = Math.max(-down, Math.min(up, s.tune || 0));
+  const diff = (a, b) => { const A = L.r[at + a].split(" "), B = L.r[at + b].split(" "), plus = B.filter(k => !A.includes(k)), minus = A.filter(k => !B.includes(k)); return plus.length ? [plus[0], minus.length ? "instead" : "added"] : [minus[0], "off"]; };
+  let worn = (L.r[at + n] + " " + L.keep).split(" "); const glare = clear && (uv >= 3 || (lo <= 0 && uv >= 1)); if (glare && !any("rain")) worn.push("sunglasses"); if (uv >= 3 && lo >= 8 && !any("rain")) worn.push("cap");
+  const base = worn.find(isCoat); let coat = base;
+  if (coat && s.coat) { const eq = lo <= -10 ? ["parka", "puffer"] : key === "ice" ? ["puffer", "parka"] : key === "rain" ? ["trench", "trenchnavy", "overcoat"] : lo <= 0 ? ["puffer", "aviator", "aviator2", "overcoat", "parka"] : ["trench", "trenchnavy", "aviator2", "aviator", "overcoat", "puffer"]; coat = eq[(Math.max(0, eq.indexOf(coat)) + s.coat) % eq.length]; }
+  worn = worn.map(k => (k === base ? coat : k)).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  const did = n > 0 ? diff(n - 1, n) : n < 0 ? diff(n + 1, n) : null; if (did && did[0] === base) did[0] = coat;
+  const big = coat ?? (worn.includes("sweater") ? "sweater" : "tee"), shoe = worn.find(isShoe), rank = ["umbrella", "toque", "cap", "gloves", "sunglasses", "scarf", "sweater", "tee", "jeans", "shorts"];
+  let side = [shoe, ...rank.filter(k => k !== big && worn.includes(k))].slice(0, 4); if (did && did[1] !== "off" && did[0] !== big && !side.includes(did[0])) side[side.length - 1] = did[0];
+  // what it is doing now, and until when
+  const nowKind = eve ? "" : wetOf({ ...now, h: hour }), word = { ice: "Freezing rain", snow: "Snow", rain: "Rain", fog: "Fog" };
+  let line, soon = "", untilH = 0;
+  if (eve) { const k = ["ice", "snow", "rain", "fog"].find(any); line = (k ? word[k] : lo <= -20 ? "Bitter cold" : hi >= 30 ? "Hot" : clear ? "Clear" : "Dry") + " tomorrow"; }
+  else if (nowKind) { untilH = hour + 1; while (untilH < 24 && kindOf(cell(today * 24 + untilH)?.c) === nowKind) untilH++; line = word[nowKind] + (untilH < 24 ? " until " + hourName(ctx, untilH) : " all evening"); }
+  else { const x = rest.find(r => r.h > hour && wetOf(r) && wetOf(r) !== "fog"); if (x) { soon = wetOf(x); line = word[soon] + " from " + hourName(ctx, x.h); } else line = lo <= -20 ? "Bitter wind" : lo <= -10 ? "Very cold" : hi >= 30 ? "Hot and humid" : lo <= 0 ? (clear ? "Cold and sunny" : "Cold and grey") : hi >= 14 ? (clear ? "Clear and mild" : "Mild and cloudy") : clear ? "Cool and clear" : "Cool and cloudy"; }
+  // the light
+  const sun = s.sun.find(p => Math.floor((p[0] + s.off) / 86400) === today) ?? [0, 0], up_ = (sun[0] + s.off) / 3600 - today * 24, dn = (sun[1] + s.off) / 3600 - today * 24, x = local - today * 24;
+  const part = x < up_ - .5 || x > dn + .8 ? "night" : x < 11.5 ? "morning" : x > dn - 1.8 ? "evening" : "afternoon";
+  const hue = nowKind || (lo <= -20 ? "cold" : lo <= 0 ? (clear ? "bright" : "snow") : hi >= 28 ? "heat" : !clear ? (soon === "rain" ? "rain" : "fog") : key === "fall" ? "fall" : "sun");
+  // pieces with their own hours
+  const span = (k, test) => { const h = all.filter(test).map(r => r.h); return worn.includes(k) && h.length && h.length < 13 ? { k, a: h[0], b: h[h.length - 1] + 1 } : null; };
+  const timed = [span("umbrella", r => wetOf(r) === "rain"), span("cap", r => r.uv >= 3), span("sunglasses", r => r.uv >= (lo <= 0 ? 1 : 3))].filter(Boolean).filter((v, i, a) => !(v.k === "sunglasses" && a.some(o => o.k === "cap")));
+  const coldest = rest.reduce((p, r) => (r.f < p.f ? r : p)), warmest = rest.reduce((p, r) => (r.f > p.f ? r : p)), when = r => (!eve && r.h === hour ? "now" : "at " + hourName(ctx, r.h));
+  const alert = eve ? "Ready for " + hourName(ctx, 8) : lo <= -28 ? "Cover all skin" : any("ice") ? "Black ice risk" : any("snow") ? (drive && s.cleared !== today ? "Clear the car" : "Slippery steps") : nowKind === "rain" ? "Umbrella now" : soon === "rain" ? "Umbrella later" : nowKind === "fog" ? (drive ? "Low beams on" : "Stay visible") : uv >= 3 ? "Wear sunscreen" : glare ? "Bring sunglasses" : Math.min(...rest.map(r => r.t)) <= 3 && drive ? "Watch for ice" : "Up to " + show(ctx, warmest.f, warmest.bare);
+  const snowy = any("snow") || nowKind === "snow", wet = nowKind === "rain" || nowKind === "ice", icy = any("ice") || (Math.min(...rest.map(r => r.t)) <= 0 && Math.max(...all.map(r => r.t)) >= -6 && any("rain"));
+  const road = eve ? ["Tomorrow's drive", snowy ? "Allow 10 minutes to clear the car" : icy ? "Black ice possible, so leave early" : any("rain") ? "Wet roads, so lights on" : lo <= -20 ? "Snow brush, flashlight, first aid kit" : "Roads look clear"]
+    : snowy && s.cleared !== today ? ["Clear all the snow first", "Hood, roof, windows and lights"] : snowy ? ["All clear, take it slow", "Leave more room to stop"] : icy ? ["Black ice possible", "Clear all the glass, then go slowly"] : wet ? ["Leave more room", "Wet roads, so lights on"] : nowKind === "fog" ? ["Low beams, slow down", "Fog until " + hourName(ctx, untilH)] : soon === "rain" ? ["Dry roads for now", line] : lo <= -20 ? ["Winter kit in the car", "Snow brush, flashlight, first aid kit"] : now.t <= 3 ? ["Watch for ice", "Bridges and shade freeze first"] : hi >= 28 ? ["The car heats up fast", "Never leave kids or pets inside"] : glare ? ["Good driving day", "Keep your sunglasses within reach"] : ["Good driving day", "Roads look clear"];
+  const dark = part === "night" || part === "evening" || nowKind !== "";
+  const old = ctx.now - s.at > 3 * 36e5;
+  return { car, drive, eve, hour, part, hue, falling: nowKind, line: old ? "As of " + hourName(ctx, Math.floor((s.at / 36e5 + s.off / 3600) % 24)) : line, two: lo <= -28 ? "Cover all skin" : NAME[big] + " and " + low(worn.includes("umbrella") ? "umbrella" : coat ? shoe : worn.find(k => k === "jeans" || k === "shorts")), big, side, coat, worn, did, n, up, down, next: { up: n < up && diff(n, n + 1), down: n > -down && diff(n, n - 1) }, lo,
+    temp: show(ctx, now.t), feel: show(ctx, now.f, now.bare), at: (Math.max(7, Math.min(20.9, x)) - 7) / 14, hours: all.map(r => ({ h: r.h, f: r.f })), timed, alert, road, snowy, canClear: !eve && snowy && s.cleared !== today, pic: !eve && snowy && s.cleared !== today ? "car-snow" : dark ? "car-lights" : "car-day",
+    cold: "Coldest " + show(ctx, coldest.f, coldest.bare) + " " + when(coldest), warm: "Warmest " + show(ctx, warmest.f, warmest.bare) + " " + when(warmest), range: (now.f - Math.min(...all.map(r => r.f))) / (Math.max(...all.map(r => r.f)) - Math.min(...all.map(r => r.f)) || 1), today };
+}
+
+// ---- the light: morning from the left, midday behind the clothes, evening from the right, night by a small cool moon
+const GROUND = "#07090E", HUE = { cold: "#4A66FF", snow: "#86ABEA", ice: "#2FB9C4", rain: "#2B74F0", fog: "#8C98A8", bright: "#4C9BFF", sun: "#3D93E8", fall: "#E0702E", heat: "#F0482F" };
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (a, b, p) => { const A = rgb(a), B = rgb(b); return "#" + A.map((v, i) => Math.round(v * p + B[i] * (1 - p)).toString(16).padStart(2, "0")).join(""); }, fade = (h, a) => "rgba(" + rgb(h).join(",") + "," + Math.max(0, Math.min(1, a)).toFixed(3) + ")";
+function light(d) {
+  const t = d.part, soft = d.falling !== "", h = HUE[d.hue], main = t === "night" ? mix(h, "#2A3A78", .45) : t === "evening" ? mix(h, soft ? "#7A5BD0" : "#D9468C", soft ? .66 : .38) : t === "morning" ? mix(h, "#C08CD8", soft ? .86 : .66) : h;
+  return { main, warm: { morning: "#FFB27A", afternoon: "#FFE9C4", evening: "#FF7A3C", night: "#8FA4D8" }[t], core: { morning: .72, afternoon: .16, evening: .86, night: .2 }[t] * (soft ? .42 : 1), amt: { morning: .56, afternoon: .66, evening: .54, night: .32 }[t], base: mix(h, "#06070B", t === "night" ? .05 : .09) };
+}
+function glow(c, x, y, rx, ry, color, a, mid) { c.save(); c.translate(x, y); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, fade(color, a)); g.addColorStop(.25, fade(color, a * (mid ? .84 : .74))); g.addColorStop(.5, fade(color, a * (mid ? .5 : .4))); g.addColorStop(.75, fade(color, a * .14)); g.addColorStop(1, fade(color, 0)); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); }
+function scene(c, w, h, d) {
+  const g = light(d), t = d.part, tall = h > 250;
+  c.fillStyle = g.base; c.fillRect(-12, -12, w + 24, h + 24);
+  if (d.car) {
+    const y = h > 250 ? h * .6 : h * .74, x = w * { morning: .14, afternoon: .55, evening: .92, night: .5 }[t];
+    glow(c, w * .3 + x * .4, y, w * .86, h * (tall ? .3 : .5), g.main, g.amt + .14, true); glow(c, x, y, w * .36, h * (tall ? .24 : .42), g.warm, g.core * .8);
+    const f = c.createLinearGradient(0, y, 0, y + 40); f.addColorStop(0, "rgba(4,5,8,0)"); f.addColorStop(.3, "rgba(4,5,8,.72)"); f.addColorStop(1, "rgba(4,5,8,.96)"); c.fillStyle = f; c.fillRect(-12, y, w + 24, h - y + 12);
+  } else if (t === "afternoon") {
+    const x = tall ? w * .5 : h > w * .8 ? w * .76 : w * .78, y = tall ? h * .44 : h > w * .8 ? h * .34 : h * .48;
+    glow(c, x, y + 10, w * .95, h * (tall ? .6 : .9), g.main, g.amt * .42); glow(c, x, y, w * (tall ? .56 : .32), h * (tall ? .32 : .6), g.main, g.amt + .06, true);
+  } else {
+    const x = w * (tall ? { morning: .16, evening: .9, night: .78 }[t] : { morning: .62, evening: .92, night: .84 }[t]), y = t === "night" ? h * .04 : h * 1.02;
+    glow(c, x, y + (t === "night" ? h * .08 : -h * .04), w * (tall ? 1.2 : .8), h * (tall ? .72 : 1.15), g.main, g.amt, true); glow(c, x, y, w * (tall ? .78 : .46), h * (tall ? .23 : .42), g.warm, g.core);
+  }
+  // a lit edge, brightest on the side of the light
+  const e = c.createLinearGradient(t === "evening" ? w : 0, t === "afternoon" || t === "night" ? 0 : h, w * .5, h * .5); e.addColorStop(0, fade(mix(g.main, "#FFFFFF", .6), .5)); e.addColorStop(1, "rgba(255,255,255,.09)"); c.strokeStyle = e; c.lineWidth = 1; c.beginPath(); c.roundRect(.5, .5, w - 1, h - 1, 23); c.stroke();
+}
+
+// ---- parts
+const WHITE = "#FFFFFF", SOFT = "#FFFFFFDB", DIM = "#FFFFFF8C";
+const HEAT = [[-35, "#8E8BFF"], [-15, "#6BA2FF"], [0, "#5FD0F5"], [10, "#66DDA8"], [20, "#FFD35C"], [30, "#FF9440"], [42, "#FF4B3A"]];
+const heat = v => { const x = Math.max(-35, Math.min(42, v)), i = Math.max(1, HEAT.findIndex(p => p[0] >= x)), [a, A] = HEAT[i - 1], [b, B] = HEAT[i]; return mix(B, A, (x - a) / (b - a)); };
+const T = (text, x, y, width, font, o = {}) => Text(String(text), { font, color: WHITE, lineLimit: 1, minScale: .75, width, frameAlign: "leading", offset: { x, y }, ...o });
+const right = { frameAlign: "trailing", textAlign: "trailing" };
+// A photo stands with its middle at x, y. The files hold a soft shadow around the piece, so each frame is a little larger than the piece.
+const photo = (k, x, y, w, h) => {
+  if (!PICS) { const s = Math.min(w, h) * (isCoat(k) || h > 96 ? 1 : .84), o = { id: "p-" + k, offset: { x: x - s / 2, y: y - s / 2 }, transition: "opacity", animation: { curve: "smooth", duration: .6 }, shadow: { color: "#00000073", radius: 7, x: 0, y: 4 } }, b = drawn(k);
+    return SHAPE[b] ? Path({ ...o, d: path(b), width: s, height: s, label: NAME[k], fill: { linear: ["#FFFFFF", "#B9C4D6"], from: "top", to: "bottom" } }) : Icon(ICONS[b] ?? "coat-hanger", { ...o, font: s * .86, width: s, height: s, style: "fill", color: "#E3E9F2", label: NAME[k] }); } const H = Math.min(h, w / RATIO[k]) * 1.18, W = H * RATIO[k]; return Image(PHOTOS + k + ".png", { id: "p-" + k, mode: "fit", media: true, label: NAME[k], width: W, height: H, offset: { x: x - W / 2, y: y - H / 2 }, transition: "opacity", animation: { curve: "smooth", duration: .6 } }); };
+
+// Too cold and Too warm: a ring with one part for each tap that is left.
+function dial(d, which, x, y, size) {
+  const cold = which === "cold", n = cold ? d.n : -d.n, max = cold ? d.up : d.down, can = cold ? d.next.up : d.next.down, lit = n > 0, ink = cold ? "#6FB7FF" : "#FFAE5E", fill = cold ? "#2272DE" : "#C75A14", o = { width: size - 4, height: size - 4, rotation: -90 }, at = { x: x + 2, y: y + 2 };
+  return [
+    Array.from({ length: max }, (_, i) => [Circle({ ...o, trim: [(i + .06) / max, (i + .94) / max], lineWidth: 2.5, color: "#FFFFFF47", offset: at }), Circle({ ...o, id: which + i, trim: [(i + .06) / max, i < n ? (i + .94) / max : (i + .0601) / max], lineWidth: 2.8, color: ink, opacity: i < n ? 1 : 0, offset: at, animation: { curve: "smooth", duration: .7 } })]),
+    ZStack({ width: size - 13, height: size - 13, offset: { x: x + 6.5, y: y + 6.5 }, background: lit ? fill : "#FFFFFF26", clip: "circle", opacity: can || lit ? 1 : .45, animation: { curve: "smooth", duration: .5 } }, Icon(cold ? "snowflake" : "sun", { font: size * .42, weight: "semibold", color: WHITE, effect: { value: n } })),
+  ];
+}
+function bar(ctx, d, x, y, w, h, large) {
+  const wide = w > 260, small = w < 160, mid = large ? [] : d.msg ? d.msg : d.did ? [NAME[d.did[0]].replace(" coat", ""), d.did[1]] : wide ? [] : ["Too cold", "or warm?"], s = small ? 40 : large ? 42 : h - 4, p = (h - s) / 2, half = w / 2 - 6, words = { weight: "semibold", height: h, minScale: large ? .9 : .75 }, lw = large ? 106 : 68, ls = large ? 22 : 15;
+  return [
+    Capsule({ width: w, height: h, offset: { x, y }, fill: "#090E18A6" }), Capsule({ width: w, height: h, offset: { x, y }, fill: { linear: ["#FFFFFF24", "#FFFFFF0D"], from: "top", to: "bottom" } }), Capsule({ width: w, height: h, offset: { x, y }, stroke: "#FFFFFF33", lineWidth: .6 }),
+    dial(d, "cold", x + p, y + p, s), dial(d, "warm", x + w - s - p, y + p, s),
+    wide ? [T("Too cold", x + s + p + 7, y, lw, ls, { ...words, color: d.next.up ? WHITE : "#FFFFFFB3" }), T("Too warm", x + w - s - p - 7 - lw, y, lw, ls, { ...words, ...right, color: d.next.down ? WHITE : "#FFFFFFB3" })] : null,
+    mid.length ? VStack({ id: "mid", spacing: 0, width: wide ? 64 : w - 2 * (s + p) - 2, height: h, offset: { x: x + w / 2 - (wide ? 32 : w / 2 - s - p - 1), y } }, mid.map(m => Text(m, { font: small ? 12 : 13, weight: "semibold", color: WHITE, lineLimit: 1, minScale: .9, contentTransition: "interpolate" }))) : null,
+    Button({ action: "warmer", label: "Too cold", offset: { x, y: y - 6 } }, Rectangle({ fill: "clear", width: half, height: h + 6 })), Button({ action: "lighter", label: "Too warm", offset: { x: x + w / 2 + 6, y: y - 6 } }, Rectangle({ fill: "clear", width: half, height: h + 6 })),
+  ];
+}
+// The hours still to come, with a dot for now, then the pieces that have their own hours.
+function dayLine(d, x, y, w) {
+  const n = d.hours.length, dot = d.eve ? null : d.at * w;
+  return [T(d.cold, x, y, w / 2 - 2, 13, { weight: "medium" }), T(d.warm, x + w / 2 + 2, y, w / 2 - 2, 13, { weight: "medium", ...right }),
+    Capsule({ width: w, height: 4, offset: { x, y: y + 20 }, fill: { linear: d.hours.map(r => heat(r.f)), from: "leading", to: "trailing" } }),
+    dot ? [Capsule({ width: Math.max(4, dot), height: 4, offset: { x, y: y + 20 }, fill: "#07080CB8" }), Circle({ fill: "#0A0C12", width: 14, height: 14, offset: { x: x + dot - 7, y: y + 15 } }), Circle({ id: "dot", fill: WHITE, width: 10, height: 10, offset: { x: x + dot - 5, y: y + 17 } })] : null];
+}
+const timedLine = (ctx, d, v, x, y, w) => [T(v.k === "cap" && d.worn.includes("sunglasses") ? "Cap, sunglasses" : NAME[v.k], x, y, w / 2, 13, { weight: "medium" }), T(hourName(ctx, v.a) + " to " + hourName(ctx, v.b), x + w / 2, y, w / 2, 13, { weight: "medium", ...right }), Capsule({ width: w, height: 4, offset: { x, y: y + 20 }, fill: "#FFFFFF24" }), Capsule({ width: (v.b - v.a) / 14 * w, height: 4, offset: { x: x + (v.a - 7) / 14 * w, y: y + 20 }, fill: { linear: [mix(HUE[d.hue], "#FFFFFF", .35), mix(HUE[d.hue], "#FFFFFF", .75)], from: "leading", to: "trailing" } })];
+// Snow or rain falls for a moment after each tap, and then hangs still.
+function falling(d, w, h, tick, x0 = 0, y0 = 0) {
+  if (d.falling !== "snow" && d.falling !== "rain" && d.falling !== "ice") return null; const snow = d.falling === "snow";
+  return Array.from({ length: w > 200 ? 13 : 7 }, (_, i) => { const r = (i * .618) % 1, q = (i * .377) % 1, go = (snow ? 46 : 120) + q * 50, y = (r * h + tick * go), lap = Math.floor(y / h), s = 1.6 + q * 2.4;
+    return (snow ? Circle : Capsule)({ id: "f" + i + "-" + lap, fill: snow ? "#FFFFFF" : "#BFDCFF", opacity: snow ? .28 + q * .5 : .3, width: snow ? s : 1, height: snow ? s : 9 + q * 9, rotation: snow ? 0 : 8, offset: { x: ((q * 7.3 + i * .137) % 1) * (w - 14) + (snow ? Math.sin(i + tick) * 4 : 0) + 7 + x0, y: y0 + y % h }, transition: "opacity", animation: { curve: snow ? "smooth" : "easeOut", duration: snow ? 1.9 : .9 } }); });
+}
+
+function clothes(d, x, y, w, h) { // the coat at the left, up to 4 pieces on a grid beside it
+  const gx = x + w * .53, gw = w * .47, two = d.side.length > 2, rh = two ? (h - 22 - 8) / 2 : h - 22, cw = (gw - 8) / 2;
+  return [photo(d.big, x + w * .255, y + h * .5, w * .46, h * .94), d.side.map((k, i) => { const row = two ? Math.floor(i / 2) : 0, col = d.side.length === 3 && i === 2 ? .5 : i % 2; return photo(k, gx + cw / 2 + col * (cw + 8), y + 22 + rh / 2 + row * (rh + 8), cw, Math.min(rh, k === "jeans" ? 96 : 84)); })];
+}
+
+function outfitView(ctx, d, W, H) {
+  const f = ctx.family, big = ctx.largeText ? 1 : 0, swap = (x, y, w, h) => (d.coat ? Button({ action: "swap", label: "Try another coat", offset: { x, y } }, Rectangle({ fill: "clear", width: w, height: h })) : null);
+  if (f === "small") return [photo(d.big, W - (PICS ? 34 : 36), 50, 56, PICS ? 84 : 97), T(d.temp, 14, 12, 74, 34, { weight: "light", contentTransition: "numericText" }), T("Feels like " + d.feel, 15, 53, 88, 13, { weight: "medium", color: SOFT }), T(NAME[d.big], 15, 71, 88, 13, { weight: "bold" }), d.eve ? T("tomorrow", 15, 88, 88, 13, { weight: "medium", color: SOFT }) : null, bar(ctx, d, 8, H - 56, W - 16, 48)];
+  if (f === "medium") {
+    const x = 196, w = W - x - 8, a = d.side[1] ?? d.side[0], b = d.side[0];
+    return [photo(d.big, x + w * (PICS ? .36 : .33), H / 2, w * (PICS ? .66 : .62), H - 24), photo(d.did && d.did[1] !== "off" && d.side.includes(d.did[0]) && d.did[0] !== b ? d.did[0] : a, x + w * (PICS ? .82 : .8), H * .28, w * .38, 56), photo(b, x + w * .8, H * .74, w * .42, 56),
+      T(d.temp, 17, 12, 90, 34, { weight: "light", contentTransition: "numericText" }), T("Feels like " + d.feel + (d.eve ? " tomorrow" : ""), 18, 51, 170, 13, { weight: "medium", color: SOFT }), T(d.two, 18, 70, 172, 15, { weight: "bold" }), bar(ctx, d, 10, H - 59, 184, 50)];
+  }
+  const xl = f === "extraLarge", rows = Math.min(xl ? 2 : 1, d.timed.length), foot = H - 61, line = foot - 34 - rows * 31, top = 74;
+  const stage = xl ? line - 118 : line - 4;
+  return [clothes(d, 12, top, W - 24, stage - top), T(d.line, 18, 17, W - 122, 17, { weight: "medium", color: SOFT }), T(d.two, 18, 39, W - 122, 17, { weight: "bold" }), T(d.temp, W - 112, 10, 94, 44, { weight: "light", ...right, contentTransition: "numericText" }), T("Feels like " + d.feel, W - 122, 61, 104, 13, { weight: "medium", color: SOFT, ...right }),
+    xl ? hoursBlock(ctx, d, 18, stage + 6, W - 36, 96) : null, dayLine(d, 18, line, W - 36), d.timed.slice(0, rows).map((v, i) => timedLine(ctx, d, v, 18, line + 31 * (i + 1), W - 36)), swap(20, top + 14, W * .44, stage - top - 22), bar(ctx, d, 10, foot, W - 20, 52)];
+}
+function hoursBlock(ctx, d, x, y, w, h) { // bars for the day, the taller the warmer
+  const v = d.hours.map(r => r.f), lo = Math.min(...v), hi = Math.max(...v), n = v.length, s = w / n;
+  return [d.hours.map((r, i) => { const b = (h - 26) * (.34 + .66 * (r.f - lo) / (hi - lo || 1)); return RoundedRectangle({ radius: 4, fill: heat(r.f), opacity: !d.eve && r.h < d.hour ? .35 : 1, width: s - 4, height: b, offset: { x: x + i * s + 2, y: y + h - 22 - b } }); }), [7, 14, 20].map((q, i) => T(hourName(ctx, q), i === 0 ? x : i === 1 ? x + w / 2 - 30 : x + w - 60, y + h - 18, 60, 13, { weight: "medium", color: SOFT, frameAlign: ["leading", "center", "trailing"][i] }))];
+}
+function resting(ctx, W, H) { // before the first forecast: the clothes are there, with no advice yet
+  const f = ctx.family; if (f === "small") return photo("parka", W - 42, H - 60, 76, 92);
+  if (f === "medium") return [photo("parka", W - 122, H / 2, 92, H - 24), photo("toque", W - 38, H * .28, 56, 54), photo("boots", W - 40, H * .74, 62, 54)];
+  const y = 76, h = H - y - 20, p = Math.min(h / 3 / 1.25, 100); return [photo("parka", W * .32, y + h / 2, W * .54, Math.min(h * .84, 300)), ["toque", "boots", "gloves"].map((k, i) => photo(k, W * .78, y + h * (i + .5) / 3, 116, p))];
+}
+function carView(ctx, d, W, H) {
+  const f = ctx.family, small = f === "small", tall = H > 250, w = W, h = small ? 100 : w * 510 / 1092, y = tall ? H * .6 - h * .86 : H - h - (small ? (d.canClear ? 42 : 34) : 0), x = 0;
+  const pic = Image(PHOTOS + d.pic + ".png", { id: d.pic, mode: small ? "fill" : "fit", media: true, label: d.pic === "car-snow" ? "Your car under snow" : d.pic === "car-lights" ? "Your car with its lights on" : "Your car", width: w, height: h, offset: { x, y }, transition: "opacity", animation: { curve: "smooth", duration: .9 } });
+  const [a, b] = d.road, wide = W - 36 - (d.canClear && !small ? 98 : 0), clear = (cx, cy, cw) => (d.canClear ? [Capsule({ width: cw, height: 34, offset: { x: cx, y: cy }, fill: { linear: ["#FFFFFF40", "#FFFFFF24"], from: "top", to: "bottom" } }), T("Clear snow", cx, cy, cw, 13, { weight: "semibold", height: 34, frameAlign: "center" }), Button({ action: "clear", label: "Clear snow", offset: { x: cx, y: cy - (small ? 7 : 5) } }, Rectangle({ fill: "clear", width: cw, height: 44 }))] : null);
+  if (small) return [pic, Text(a, { font: 15, weight: "bold", color: WHITE, lineLimit: 2, width: W - 30, frameAlign: "leading", offset: { x: 15, y: 13 } }), d.canClear ? clear(12, H - 45, W - 24) : T(d.temp + ", feels like " + d.feel, 15, H - 30, W - 30, 13, { weight: "medium", color: SOFT })];
+  return [pic, T(a, 18, 14, wide, 17, { weight: "bold" }), T(b, 18, 37, W - 36, 13, { weight: "medium", color: SOFT }), clear(W - 106, 15, 92),
+    tall ? [T(d.temp, 18, H - 118, 110, 44, { weight: "light" }), T("Feels like " + d.feel, W - 170, H - 92, 152, 13, { weight: "medium", color: SOFT, ...right }), dayLine(d, 18, H - 56, W - 36)] : null];
+}
+// At the largest text sizes: the same facts in large letters, with no small pieces.
+function largeView(ctx, d, W, H) {
+  const f = ctx.family, o = { weight: "bold", minScale: .7 }, words = d.car ? [d.road[0], "Feels " + d.feel] : [d.two, "Feels " + d.feel];
+  if (f === "small") return [T(d.temp, 15, 14, W - 30, 34, { weight: "medium" }), T(d.car ? d.road[0] : NAME[d.big], 15, 58, W - 30, 22, o), d.car ? null : bar(ctx, d, 8, H - 56, W - 16, 48, true)];
+  const tall = H > 250;
+  return [T(words[0], 18, 14, W - 36, 24, o), T(words[1], 18, 48, W - 36, 24, { weight: "medium", minScale: .7 }), tall ? [T(d.car ? d.road[1] : d.line, 18, 82, W - 36, 24, { weight: "medium", minScale: .6 }), d.car ? null : photo(d.big, W / 2, 112 + (H - 190) / 2, W * .6, H - 200)] : null, d.car ? null : bar(ctx, d, 10, H - 61, W - 20, 52, true)];
+}
+
+async function getJSON(url, name) { const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status + " for " + name + ": " + (await r.text()).slice(0, 200)); return r.json(); }
+async function findCity(typed) {
+  const ask = async q => (await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" + encodeURIComponent(q), "the city lookup")).results?.[0] ?? null;
+  const q = typed.trim(), hit = await ask(q), w = q.split(/\s+/); if (hit || q.includes(",") || w.length < 2) return hit;
+  return (await Promise.all([1, 2].filter(n => w.length > n).map(n => ask(w.slice(0, -n).join(" ") + ", " + w.slice(-n).join(" "))))).find(Boolean) ?? null;
+}
+
+widget = {
+  layout: 2,
+  largeText: true,
+  settings: {
+    location: { title: "Location", type: "text", default: "", reload: true },
+    option: { title: "Show", type: "list", choices: ["Outfit for driving", "Outfit for walking", "My car"], default: "Outfit for driving" },
+  },
+  perSettings: ["place", "missing", "t0", "off", "t", "f", "b", "c", "uv", "p", "sun", "at"],
+  initialState: { tune: 0, coat: 0, msg: 0, tick: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0, pics: true },
+  refreshMinutes: 30,
+  async load(ctx) {
+    const s = ctx.state, typed = String(settingsOf(ctx).location || "").trim(); let lat, lon, place = "";
+    if (typed) {
+      const hit = await findCity(typed); if (!hit) { s.missing = true; s.at = 0; s.t = []; s.place = ""; return; }
+      lat = hit.latitude; lon = hit.longitude; const region = ["US", "CA", "AU"].includes(hit.country_code) ? hit.admin1 : hit.country; place = hit.name + (region && region !== hit.name ? ", " + region : "");
+    } else {
+      let p; try { p = await location.current({ maxAge: 900, place: true }); } catch (e) { if (!s.at) throw e; s.at = 0; s.t = []; s.place = ""; return; }
+      lat = p.latitude; lon = p.longitude; place = p.place?.city || p.place?.name || "";
+    }
+    const j = await getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(2) + "&longitude=" + lon.toFixed(2) + "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,weather_code,uv_index,precipitation_probability&daily=sunrise,sunset&forecast_days=3&timezone=auto&timeformat=unixtime", "the forecast"), h = j.hourly;
+    if (!Array.isArray(h?.time) || !Array.isArray(h.temperature_2m)) throw new Error("The forecast had no hours");
+    const v = (key, i, or) => (typeof h[key]?.[i] === "number" ? h[key][i] : or), one = x => Math.round(x * 10) / 10;
+    const feel = h.temperature_2m.map((t, i) => feelOf(t ?? 0, v("wind_speed_10m", i, 0), v("dew_point_2m", i, 0)));
+    Object.assign(s, { t0: h.time[0], off: j.utc_offset_seconds || 0, place, missing: false, t: h.temperature_2m.map(t => one(t ?? 0)), f: feel.map(x => one(x[0])), b: feel.map(x => x[1]), c: h.time.map((_, i) => v("weather_code", i, 0)), uv: h.time.map((_, i) => Math.round(v("uv_index", i, 0))), p: h.time.map((_, i) => v("precipitation_probability", i, 100)), sun: (j.daily?.sunrise ?? []).map((r, i) => [r, j.daily.sunset[i]]), at: ctx.now });
+    let ok = false; try { ok = (await fetch(PHOTOS + "sunglasses.png")).ok; } catch {} s.pics = ok;
+  },
+  render(ctx) {
+    PICS = ctx.state.pics !== false;
+    const d = facts(ctx), W = ctx.width, H = ctx.height, m = ctx.state.msg; if (m && !d.none) d.msg = m > 0 ? ["Warmest", "outfit"] : d.lo <= -10 ? ["Keep it", "all on"] : ["Lightest", "outfit"];
+    const key = JSON.stringify([d.part, d.hue, d.falling, d.car, ctx.family, W, H]);
+    return ZStack({ align: "topLeading", fullBleed: true, containerBackground: GROUND, color: WHITE },
+      Canvas({ key, label: "Light for the time of day" }, (c, w, h) => scene(c, w, h, d)),
+      d.none ? [T(d.title, 18, 16, W - 36, ctx.largeText ? 24 : 17, { weight: "bold" }), T(ctx.state.missing ? "Check the spelling" : "No forecast yet", 18, ctx.largeText ? 50 : 40, W - 36, ctx.largeText ? 22 : 13, { weight: "medium", color: SOFT }), ctx.largeText ? null : resting(ctx, W, H)]
+        : ctx.largeText ? largeView(ctx, d, W, H) : [d.car ? carView(ctx, d, W, H) : outfitView(ctx, d, W, H), H > 250 ? falling(d, W, H - 200, ctx.state.tick || 0, 0, 84) : falling(d, W * (W > 200 ? .42 : .4), H - (d.car ? 80 : 74), ctx.state.tick || 0, W * (W > 200 ? .57 : .58), d.car ? 56 : 8)]);
+  },
+  timeline(ctx) { const h = Math.floor(ctx.now / 36e5); return [1, 2, 3, 4, 5].map(n => ({ at: (h + n) * 36e5, state: { msg: 0 } })); },
+  actions: {
+    async warmer(ctx) { step(ctx, 1); },
+    async lighter(ctx) { step(ctx, -1); },
+    async swap(ctx) { ctx.state.coat = (ctx.state.coat || 0) + 1; ctx.state.tick = (ctx.state.tick || 0) + 1; },
+    async clear(ctx) { ctx.state.cleared = facts(ctx).today ?? 0; ctx.state.tick = (ctx.state.tick || 0) + 1; },
+  },
+  leftOut: { small: ["swap"], medium: ["swap"] },
+  lockScreen: {
+    circular: ctx => { const d = facts(ctx); return d.none ? Icon("coat-hanger", { font: 26 }) : Gauge({ value: d.range, min: 0, max: 1, valueLabel: d.feel, label: "Feels", style: "circular", color: WHITE, tint: WHITE }); },
+    rectangular: ctx => { const d = facts(ctx); if (d.none) return Text(d.title, { font: 15, weight: "semibold", lineLimit: 1 });
+      return HStack({ spacing: 8, maxWidth: "infinity", frameAlign: "leading" }, glyph(d.big, 42), VStack({ align: "leading", spacing: 2 }, Text(NAME[d.big], { font: 15, weight: "semibold", lineLimit: 1 }), HStack({ spacing: 5 }, d.side.filter(k => !isInner(k)).slice(0, 4).map(k => glyph(k, 15))), Text(d.alert, { font: 13, lineLimit: 1, minScale: .8 }))); },
+    inline: ctx => { const d = facts(ctx); return Text(d.none ? d.title : d.line); },
+  },
+};
+function step(ctx, by) { const d = facts(ctx), s = ctx.state; s.tick = (s.tick || 0) + 1; if (d.none) return; if (by > 0 ? d.next.up : d.next.down) { const was = d.coat; s.tune = d.n + by; s.msg = 0; const now = facts(ctx); if (now.did && isCoat(now.did[0]) && now.coat !== was) s.coat = 0; } else s.msg = by; }
+
+// ---- one-color shapes for the Lock Screen, on a grid of 256
+const SHAPE = {
+  parka: "M128 14C96 14 80 40 80 66L50 82C38 89 33 101 31 116L16 200L50 207L66 142L60 240L122 240L122 104C112 98 104 84 104 66C104 48 114 40 128 40C142 40 152 48 152 66C152 84 144 98 134 104L134 240L196 240L190 142L206 207L240 200L225 116C223 101 218 89 206 82L176 66C176 40 160 14 128 14Z",
+  puffer: "M94 30L162 30L170 52L86 52ZM84 60L172 60L204 74C214 80 220 86 222 94L34 94C36 86 42 80 52 74ZM32 102L224 102L229 132L27 132ZM62 140L194 140L194 170L62 170ZM62 178L194 178L194 214L62 214ZM26 140L50 140L50 199L16 192ZM206 140L230 140L240 192L206 199Z",
+  overcoat: "M98 16L122 74L122 244L56 244L66 116L52 182L20 176L36 83C38 71 42 60 54 54L88 38ZM158 16L168 38L202 54C214 60 218 71 220 83L236 176L204 182L190 116L200 244L134 244L134 74ZM106 16L150 16L128 62Z",
+  aviator: "M88 34L122 34L122 206L62 206L62 138L50 196L16 188L29 106C31 92 36 80 50 72L78 56ZM134 34L168 34L178 56L206 72C220 80 225 92 227 106L240 188L206 196L194 138L194 206L134 206Z",
+  sweater: "M92 40C106 56 150 56 164 40L202 58C215 64 219 75 221 87L238 190L204 197L190 124L190 184L66 184L66 124L52 197L18 190L35 87C37 75 41 64 54 58ZM66 194L190 194L190 214L66 214Z",
+  tee: "M92 40C104 60 152 60 164 40L230 74L210 122L180 110L180 216L76 216L76 110L46 122L26 74Z",
+  gloves: "M92 196C80 176 56 154 41 138C34 128 31 117 37 106C44 94 62 92 74 104L92 124L92 84C92 48 112 24 144 24C174 24 196 48 196 84L196 128C196 156 190 178 176 196ZM92 206L176 206L176 236L92 236Z",
+  scarf: "M48 78C48 28 208 28 208 78C208 122 48 122 48 78ZM84 72C84 96 172 96 172 72C172 54 84 54 84 72ZM92 104L144 112L134 236L82 230ZM152 112L192 100L214 200L172 212Z",
+};
+const path = k => SHAPE[k].match(/[A-Z][^A-Z]*/g).map(s => [s[0], ...(s.slice(1).match(/-?[\d.]+/g) || []).map(v => v / 256)]);
+const ICONS = { boots: "boot", rainboots: "boot", sneakers: "sneaker", umbrella: "umbrella", toque: "beanie", sunglasses: "sunglasses", cap: "baseball-cap", jeans: "pants", shorts: "pants" };
+const drawn = k => ({ trench: "overcoat", trenchnavy: "overcoat", aviator2: "aviator" })[k] ?? k;
+const glyph = (k, size) => { const b = drawn(k); return SHAPE[b] ? Path({ d: path(b), width: size, height: size, label: NAME[k] }) : Icon(ICONS[b] ?? "coat-hanger", { font: size, style: "fill", label: NAME[k] }); };
+
+// PARTS: check.mjs adds all from here to the end. Leave it out when you copy this file.
+function __parts() {
+const count = (n, one, many = one + "s") => n + " " + (+n === 1 ? one : many);
+for (const [name, part] of Object.entries({ count })) globalThis[name] ??= part;
+}
+// END OF PARTS
