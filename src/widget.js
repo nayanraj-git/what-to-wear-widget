@@ -149,22 +149,23 @@ function falling(d, w, h, tick, x0 = 0, y0 = 0) {
     return (snow ? Circle : Capsule)({ id: "f" + i + "-" + lap, fill: snow ? "#FFFFFF" : "#BFDCFF", opacity: snow ? .28 + q * .5 : .3, width: snow ? s : 1, height: snow ? s : 9 + q * 9, rotation: snow ? 0 : 8, offset: { x: ((q * 7.3 + i * .137) % 1) * (w - 14) + (snow ? Math.sin(i + tick) * 4 : 0) + 7 + x0, y: y0 + y % h }, transition: "opacity", animation: { curve: snow ? "smooth" : "easeOut", duration: snow ? 1.9 : .9 } }); });
 }
 
-function clothes(d, x, y, w, h) { // the coat at the left, up to 4 pieces on a grid beside it
-  const gx = x + w * .53, gw = w * .47, two = d.side.length > 2, rh = two ? (h - 22 - 8) / 2 : h - 22, cw = (gw - 8) / 2;
-  return [photo(d.big, x + w * .255, y + h * .5, w * .46, h * .94), d.side.map((k, i) => { const row = two ? Math.floor(i / 2) : 0, col = d.side.length === 3 && i === 2 ? .5 : i % 2; return photo(k, gx + cw / 2 + col * (cw + 8), y + 22 + rh / 2 + row * (rh + 8), cw, Math.min(rh, k === "jeans" ? 96 : 84)); })];
+function clothes(d, x, y, w, h, names) { // the coat at the left, up to 4 pieces on a grid beside it, with their names where there is room
+  const gx = x + w * .53, gw = w * .47, two = d.side.length > 2, rh = two ? (h - 22 - 8) / 2 : h - 22, cw = (gw - 8) / 2, nh = names ? 20 : 0;
+  return [photo(d.big, x + w * .255, y + h * .5, w * .46, h * .94), d.side.map((k, i) => { const row = two ? Math.floor(i / 2) : 0, col = d.side.length === 3 && i === 2 ? .5 : i % 2, cx = gx + cw / 2 + col * (cw + 8), cy = y + 22 + rh / 2 + row * (rh + 8), ph = Math.min(rh - nh, k === "jeans" ? 96 : 84), tall = Math.max(...d.side.slice(row * 2, row * 2 + 2).map(p => Math.min(ph, cw / RATIO[p])));
+    return [photo(k, cx, cy - nh / 2, cw, ph), names ? T(NAME[k], cx - cw / 2 - 4, cy - nh / 2 + tall / 2 + 4, cw + 8, 13, { weight: "medium", color: SOFT, frameAlign: "center", textAlign: "center" }) : null]; })];
 }
 
 function outfitView(ctx, d, W, H) {
   const f = ctx.family, big = ctx.largeText ? 1 : 0;
-  if (f === "small") return [photo(d.big, W - 34, 50, 56, 84), T(d.temp, 14, 12, 74, 34, { weight: "light", contentTransition: "numericText" }), T("Feels like " + d.feel, 15, 53, 88, 13, { weight: "medium", color: SOFT }), T(NAME[d.big], 15, 71, 88, 13, { weight: "bold" }), d.eve ? T("tomorrow", 15, 88, 88, 13, { weight: "medium", color: SOFT }) : null, bar(ctx, d, 8, H - 56, W - 16, 48)];
+  if (f === "small") return [photo(d.big, W - 32, 49, 52, 80), T(d.temp, 14, 12, 74, 34, { weight: "light", contentTransition: "numericText" }), T("Feels like " + d.feel, 15, 53, 88, 13, { weight: "medium", color: SOFT }), T(NAME[d.big], 15, 71, 88, 13, { weight: "bold" }), d.eve ? T("tomorrow", 15, 88, 88, 13, { weight: "medium", color: SOFT }) : null, bar(ctx, d, 8, H - 56, W - 16, 48)];
   if (f === "medium") {
     const x = 196, w = W - x - 8, a = d.side[1] ?? d.side[0], b = d.side[0];
-    return [photo(d.big, x + w * .36, H / 2, w * .66, H - 24), photo(d.did && d.did[1] !== "off" && d.side.includes(d.did[0]) && d.did[0] !== b ? d.did[0] : a, x + w * .82, H * .28, w * .38, 56), photo(b, x + w * .8, H * .74, w * .42, 56),
+    return [photo(d.big, x + w * .34, H / 2, w * .64, H - 26), photo(d.did && d.did[1] !== "off" && d.side.includes(d.did[0]) && d.did[0] !== b ? d.did[0] : a, W - 41, H * .29, 50, 54), photo(b, W - 42, H * .72, 52, 54),
       T(d.temp, 17, 12, 90, 34, { weight: "light", contentTransition: "numericText" }), T("Feels like " + d.feel + (d.eve ? " tomorrow" : ""), 18, 51, 170, 13, { weight: "medium", color: SOFT }), T(d.two, 18, 70, 172, 15, { weight: "bold" }), bar(ctx, d, 10, H - 59, 184, 50)];
   }
   const xl = f === "extraLarge", rows = Math.min(xl ? 2 : 1, d.timed.length), foot = H - 61, line = foot - 34 - rows * 31, top = 74;
   const stage = xl ? line - 118 : line - 4;
-  return [clothes(d, 12, top, W - 24, stage - top), T(d.line, 18, 17, W - 122, 17, { weight: "medium", color: SOFT }), T(d.two, 18, 39, W - 122, 17, { weight: "bold" }), T(d.temp, W - 112, 10, 94, 44, { weight: "light", ...right, contentTransition: "numericText" }), T("Feels like " + d.feel, W - 122, 61, 104, 13, { weight: "medium", color: SOFT, ...right }),
+  return [clothes(d, 12, top, W - 30, stage - top, xl), T(d.line, 18, 17, W - 122, 17, { weight: "medium", color: SOFT }), T(d.two, 18, 39, W - 122, 17, { weight: "bold" }), T(d.temp, W - 112, 10, 94, 44, { weight: "light", ...right, contentTransition: "numericText" }), T("Feels like " + d.feel, W - 122, 61, 104, 13, { weight: "medium", color: SOFT, ...right }),
     xl ? hoursBlock(ctx, d, 18, stage + 6, W - 36, 96) : null, dayLine(d, 18, line, W - 36), d.timed.slice(0, rows).map((v, i) => timedLine(ctx, d, v, 18, line + 31 * (i + 1), W - 36)), bar(ctx, d, 10, foot, W - 20, 52)];
 }
 function hoursBlock(ctx, d, x, y, w, h) { // bars for the day, the taller the warmer
@@ -256,26 +257,20 @@ widget = {
     async clear(ctx) { ctx.state.cleared = facts(ctx).today ?? 0; ctx.state.tick = (ctx.state.tick || 0) + 1; },
   },
   lockScreen: {
-    circular: ctx => { const d = facts(ctx); return d.none ? Icon("coat-hanger", { font: 26 }) : Gauge({ value: d.range, min: 0, max: 1, valueLabel: d.feel, label: "Feels", style: "circular", color: WHITE, tint: WHITE }); },
-    rectangular: ctx => { const d = facts(ctx); if (d.none) return Text(d.title, { font: 15, weight: "semibold", lineLimit: 1 });
-      return HStack({ spacing: 8, maxWidth: "infinity", frameAlign: "leading" }, glyph(d.big, 42), VStack({ align: "leading", spacing: 2 }, Text(NAME[d.big], { font: 15, weight: "semibold", lineLimit: 1 }), HStack({ spacing: 5 }, d.side.filter(k => !isInner(k)).slice(0, 4).map(k => glyph(k, 15))), Text(d.alert, { font: 13, lineLimit: 1, minScale: .8 }))); },
-    inline: ctx => { const d = facts(ctx); return Text(d.none ? d.title : d.line); },
+    // the coat, inside today's range from coldest to warmest, with the value for now
+    circular: ctx => { const d = facts(ctx); if (d.none) return Icon("coat-hanger", { font: 26, label: "What to wear" }); const arc = { width: 51, height: 51, rotation: 135, lineWidth: 4, offset: { x: 2.2, y: 2.2 }, lineCap: "round" };
+      return ZStack({ align: "topLeading", width: 58, height: 58 }, Circle({ ...arc, trim: [0, .75], opacity: .3 }), Circle({ ...arc, trim: [0, Math.max(.02, Math.min(1, d.range)) * .75] }), glyph(d.big, 27, { offset: { x: 15.5, y: 9 } }), Text(d.feel, { font: 14, weight: "bold", lineLimit: 1, minScale: .6, width: 28, frameAlign: "center", offset: { x: 15, y: 38 } })); },
+    rectangular: ctx => { const d = facts(ctx); if (d.none) return HStack({ spacing: 8, maxWidth: "infinity", frameAlign: "leading" }, Icon("coat-hanger", { font: 26, label: "What to wear" }), Text(d.title, { font: 15, weight: "semibold", lineLimit: 1 }));
+      const small = d.side.filter(k => !isInner(k)).concat(d.side.filter(isInner)).slice(0, 4);
+      return HStack({ spacing: 7, maxWidth: "infinity", frameAlign: "leading" }, glyph(d.big, 54, { width: 44 }), VStack({ align: "leading", spacing: 2 }, Text("Feels like " + d.feel, { font: 15, weight: "semibold", lineLimit: 1, minScale: .8 }), HStack({ spacing: 4 }, small.map(k => glyph(k, 20))), Text(d.alert, { font: 13, lineLimit: 1, minScale: .8 }))); },
+    inline: ctx => { const d = facts(ctx); return Text(d.none ? d.title : d.eve ? "Tomorrow: " + low(d.big) : NAME[d.big] + ", feels " + d.feel); },
   },
 };
 function step(ctx, by) { const d = facts(ctx), s = ctx.state; s.tick = (s.tick || 0) + 1; if (d.none) return; if (by > 0 ? d.next.up : d.next.down) { const was = d.coat; s.tune = d.n + by; s.msg = 0; const now = facts(ctx); if (now.did && isCoat(now.did[0]) && now.coat !== was) s.coat = 0; } else s.msg = by; }
 
-// ---- one-color shapes for the Lock Screen, on a grid of 256
-const SHAPE = {
-  parka: "M128 14C96 14 80 40 80 66L50 82C38 89 33 101 31 116L16 200L50 207L66 142L60 240L122 240L122 104C112 98 104 84 104 66C104 48 114 40 128 40C142 40 152 48 152 66C152 84 144 98 134 104L134 240L196 240L190 142L206 207L240 200L225 116C223 101 218 89 206 82L176 66C176 40 160 14 128 14Z",
-  puffer: "M94 30L162 30L170 52L86 52ZM84 60L172 60L204 74C214 80 220 86 222 94L34 94C36 86 42 80 52 74ZM32 102L224 102L229 132L27 132ZM62 140L194 140L194 170L62 170ZM62 178L194 178L194 214L62 214ZM26 140L50 140L50 199L16 192ZM206 140L230 140L240 192L206 199Z",
-  overcoat: "M98 16L122 74L122 244L56 244L66 116L52 182L20 176L36 83C38 71 42 60 54 54L88 38ZM158 16L168 38L202 54C214 60 218 71 220 83L236 176L204 182L190 116L200 244L134 244L134 74ZM106 16L150 16L128 62Z",
-  aviator: "M88 34L122 34L122 206L62 206L62 138L50 196L16 188L29 106C31 92 36 80 50 72L78 56ZM134 34L168 34L178 56L206 72C220 80 225 92 227 106L240 188L206 196L194 138L194 206L134 206Z",
-  sweater: "M92 40C106 56 150 56 164 40L202 58C215 64 219 75 221 87L238 190L204 197L190 124L190 184L66 184L66 124L52 197L18 190L35 87C37 75 41 64 54 58ZM66 194L190 194L190 214L66 214Z",
-  tee: "M92 40C104 60 152 60 164 40L230 74L210 122L180 110L180 216L76 216L76 110L46 122L26 74Z",
-  gloves: "M92 196C80 176 56 154 41 138C34 128 31 117 37 106C44 94 62 92 74 104L92 124L92 84C92 48 112 24 144 24C174 24 196 48 196 84L196 128C196 156 190 178 176 196ZM92 206L176 206L176 236L92 236Z",
-  scarf: "M48 78C48 28 208 28 208 78C208 122 48 122 48 78ZM84 72C84 96 172 96 172 72C172 54 84 54 84 72ZM92 104L144 112L134 236L82 230ZM152 112L192 100L214 200L172 212Z",
-};
-const path = k => SHAPE[k].match(/[A-Z][^A-Z]*/g).map(s => [s[0], ...(s.slice(1).match(/-?[\d.]+/g) || []).map(v => v / 256)]);
-const ICONS = { boots: "boot", rainboots: "boot", sneakers: "sneaker", umbrella: "umbrella", toque: "beanie", sunglasses: "sunglasses", cap: "baseball-cap", jeans: "pants", shorts: "pants" };
-const drawn = k => ({ trench: "overcoat", trenchnavy: "overcoat", aviator2: "aviator" })[k] ?? k;
-const glyph = (k, size) => { const b = drawn(k); return SHAPE[b] ? Path({ d: path(b), width: size, height: size, label: NAME[k] }) : Icon(ICONS[b] ?? "coat-hanger", { font: size, style: "fill", label: NAME[k] }); };
+// ---- one-color icons for the Lock Screen: each is cut from its photo by tools/glyphs.py. Two letters are one point on a grid of 90.
+//@@CUTS
+const spots = [...Array(92).keys()].map(n => String.fromCharCode(n + 35)).filter(c => c !== "\\" && c !== "`"), cuts = {};
+const outline = k => cuts[k] ??= CUTS[k].split(" ").flatMap(r => [...Array.from({ length: r.length / 2 }, (_, i) => [i ? "L" : "M", spots.indexOf(r[i * 2]) / (spots.length - 1), spots.indexOf(r[i * 2 + 1]) / (spots.length - 1)]), ["Z"]]);
+const twin = k => ({ trenchnavy: "trench", aviator2: "aviator" })[k] ?? k;
+const glyph = (k, size, o = {}) => Path({ d: outline(twin(k)), width: size, height: size, label: NAME[k], ...o });

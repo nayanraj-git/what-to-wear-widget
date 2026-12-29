@@ -31,7 +31,7 @@ function test(ctx,tag,o={}){let t;try{t=W.render(ctx)}catch(e){return fail("rend
      const L=test({...ctx,family:"large",width:342,height:358},tag+"L");if(T<=-15&&wind===35&&L)for(const k of["toque","gloves","scarf","boots"])if(!L.im.includes(k)&&!L.tx.join().toLowerCase().includes(k))fail("winter piece missing after taps: "+k,tag)}
    if(h===13)test({...ctx,largeText:true},tag+"LT");
    if(op==="My car")await W.actions.clear(ctx),test(ctx,tag+"clear",{photos:1});{await W.actions.details(ctx);const D=test(ctx,tag+"open",{photos:1});if(D){let b=0;walk(D.t,x=>{if(x.type==="Button")b++});if(!b)fail("no way back",tag);const F=D.im.length;if(F<2)fail("few pieces open",tag+D.im)}await W.actions.details(ctx);if(st.open)fail("did not close",tag)}
-   for(const k in W.lockScreen){try{const t=W.lockScreen[k](ctx);if(texts(t).some(x=>/NaN|undefined/.test(x)))fail("lock text",tag)}catch(e){fail("lock threw "+e.message,tag)}}}}
+   for(const k in W.lockScreen){try{const t=W.lockScreen[k](ctx);walk(t,x=>{if(x.type==="Path"){const d=x.props.d||[];if(d.length>200||d.length<8||d.some(q=>q.slice(1).some(v=>!(v>=0&&v<=1))))fail("bad outline",x.props.label)}});if(k==="inline"&&texts(t).join("").length>26)fail("top line too long",texts(t));if(texts(t).some(x=>/NaN|undefined/.test(x)))fail("lock text",tag)}catch(e){fail("lock threw "+e.message,tag)}}}}
  const now=(base+12*3600)*1000;reply=wx(-6,71,20,7.8);
 
  for(const f in fams)test(mkctx(structuredClone(W.initialState),f,now,opts[0]),"empty "+f,{photos:1});

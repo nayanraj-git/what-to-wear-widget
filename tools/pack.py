@@ -131,4 +131,4 @@ e=Enc(); cs=contours(S[...,3].astype(np.uint8),.9); cs=[max(cs,key=cv2.contourAr
 t,n=load("trench"),load("trenchnavy"); mm=t[...,3]>250; T=t[mm][:,:3]; N=n[mm][:,:3]; y=lambda a:a@[.299,.587,.114]
 A_=np.polyfit(y(T),y(N),1); print("navy luma",A_,"U",np.polyfit(y(T),(N[:,2]-y(N))*.564,1),"V",np.polyfit(y(T),(N[:,0]-y(N))*.713,1))
 s="const PACK = {\n"+"".join(f'  {k}: [{q}, {qc}, "{t}"],\n' for k,(q,qc,t) in out.items())+"};\n"
-open(D+"src/pack.js","w").write(s); print(tot,len(s),meta)
+open(D+"src/pack.js","w").write(s); json.dump(meta,open(D+"tools/sizes.json","w")); print(tot,len(s),meta)

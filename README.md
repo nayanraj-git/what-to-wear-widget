@@ -17,9 +17,11 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **Looks ahead.** It shows the coldest and warmest points of the day, and tomorrow's outfit in the evening.
 - **Follows the sky.** The background light changes with the time of day and with rain, snow or fog.
 - **Checks the drive.** A car view warns about ice, snow and wet roads.
-- **Works on the Lock Screen** in one colour.
+- **Works on the Lock Screen** in three sizes, with icons cut from the same clothes.
 
 ![The full outfit after a tap](screenshots/expanded.png)
+
+![The extra large size](screenshots/sizes.png)
 
 | Lock Screen | Car view |
 | --- | --- |
@@ -31,6 +33,7 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 
 - **One hero.** The coat is the largest thing in every size, because it is the biggest decision.
 - **Large tap areas.** Each half of the control takes the tap, so it works with cold hands and gloves.
+- **One set of icons.** iOS shows Lock Screen widgets in one colour, so `tools/glyphs.py` turns each clothing photo into a clean silhouette with its seams, zips and pockets.
 - **Each size is its own layout.** Larger sizes add information instead of scaling up the small one.
 - **It never waits for a picture.** The photos are packed inside the widget, so the clothes show without a download. If there is no forecast yet, it says so.
 
@@ -52,7 +55,7 @@ A widget may be 64 KB at most, code included. The first version downloaded its p
 2. The photo is compressed much like a JPEG, with a small range coder on top. All the pieces together take about 21 KB.
 3. `src/photos.js` unpacks them on the phone and paints them as rows of fine gradients behind the crisp outline.
 
-To rebuild: `python3 tools/pack.py`, then `sh tools/build.sh`.
+To rebuild: `python3 tools/pack.py`, `python3 tools/glyphs.py`, then `sh tools/build.sh`.
 
 ## Testing
 
