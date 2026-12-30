@@ -36,6 +36,7 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **Real buttons, not invisible ones.** The first version laid clear tap areas around the artwork, so a tap had no visible answer. Now the clothes and labels sit inside the buttons, and iOS dims them at once. "Too cold" and "Too warm" are two separate buttons, big enough for gloves. On a real iPhone the press highlight then showed as a square, so every button is now cut to a round shape that follows the widget's own corners.
 - **One set of icons.** iOS shows Lock Screen widgets in one colour, so `tools/glyphs.py` turns each clothing photo into a clean silhouette with its seams, zips and pockets.
 - **One soft motion.** Early versions bounced and popped. Now everything shares one soft spring: a new view fades in as a single page, clothes glide or fade in place, the words roll like numbers, and snow stays still under a tap.
+- **Shoes follow the ground, not the thermometer.** On a real 1 °C day it suggested snow boots, because a dry, cold evening was enough to trigger them. Boots now need about 1 cm of new snow, 5 cm lying, freezing rain or a wind chill of −10. That same day is now one of the tests.
 - **Speed before effects.** On a real iPhone the first smooth version felt slow. Each tap was drawing future hours nobody would see, and every small piece had its own blur and shadow. Cutting that made a tap about 2 to 7 times lighter, and the motion itself now takes about a fifth of a second.
 
 ![After a tap on Too cold](screenshots/tapped.png)

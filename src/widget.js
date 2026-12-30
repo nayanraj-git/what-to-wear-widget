@@ -7,18 +7,19 @@ const ORDER = [...COATS, "sweater", "tee", "jeans", "shorts", "boots", "rainboot
 const low = k => (k === "tee" ? "T-shirt" : NAME[k].toLowerCase()), isCoat = k => COATS.includes(k), isInner = k => ["sweater", "tee", "jeans", "shorts"].includes(k), isShoe = k => ["boots", "rainboots", "sneakers"].includes(k);
 
 // Each kind of day has a ladder of outfits, light to warm. One tap is one rung, and one rung changes one piece.
-// at: the starting rung when driving, when walking. Below a wind chill of -10 no rung drops the toque, gloves, scarf or boots.
+// at: the starting rung when driving, when walking. Below a wind chill of -10 no rung drops the toque, gloves or scarf.
+// Shoes are not on the ladder. They follow the ground: snow boots need snow, freezing rain or a wind chill of -10.
 const LADDER = {
-  cold: { at: [0, 0], keep: "jeans boots toque gloves scarf", r: ["parka sweater", "parka sweater tee"] },
-  snow: { at: [1, 1], keep: "jeans boots toque gloves scarf", r: ["puffer sweater", "parka sweater", "parka sweater tee"] },
-  ice: { at: [1, 1], keep: "jeans boots toque gloves", r: ["puffer tee", "puffer sweater", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf tee"] },
-  bright: { at: [1, 3], keep: "jeans boots toque gloves", r: ["aviator tee", "aviator sweater", "aviator sweater scarf", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf tee"] },
-  rain: { at: [1, 1], keep: "jeans rainboots umbrella", r: ["trench tee", "trench sweater", "trench sweater scarf", "trench sweater scarf toque", "trench sweater scarf toque gloves"] },
-  warmrain: { at: [1, 1], keep: "sneakers umbrella", r: ["tee shorts", "tee jeans", "trench tee jeans", "trench sweater jeans"] },
-  cool: { at: [1, 2], keep: "jeans sneakers", r: ["sweater", "aviator sweater", "overcoat sweater", "overcoat sweater scarf", "overcoat sweater scarf toque", "overcoat sweater scarf toque gloves"] },
-  fall: { at: [2, 3], keep: "jeans sneakers", r: ["tee", "sweater", "trench sweater", "trench sweater scarf", "overcoat sweater scarf", "overcoat sweater scarf toque", "overcoat sweater scarf toque gloves"] },
-  sun: { at: [2, 3], keep: "sneakers", r: ["tee shorts", "tee jeans", "sweater jeans", "aviator sweater jeans", "aviator sweater jeans scarf", "overcoat sweater jeans scarf"] },
-  heat: { at: [0, 0], keep: "sneakers", r: ["tee shorts", "tee jeans", "sweater jeans"] },
+  cold: { at: [0, 0], keep: "jeans toque gloves scarf", r: ["parka sweater", "parka sweater tee"] },
+  snow: { at: [1, 1], keep: "jeans toque gloves scarf", r: ["puffer sweater", "parka sweater", "parka sweater tee"] },
+  ice: { at: [1, 1], keep: "jeans toque gloves", r: ["puffer tee", "puffer sweater", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf tee"] },
+  bright: { at: [1, 3], keep: "jeans toque gloves", r: ["aviator tee", "aviator sweater", "aviator sweater scarf", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf tee"] },
+  rain: { at: [1, 1], keep: "jeans umbrella", r: ["trench tee", "trench sweater", "trench sweater scarf", "trench sweater scarf toque", "trench sweater scarf toque gloves"] },
+  warmrain: { at: [1, 1], keep: "umbrella", r: ["tee shorts", "tee jeans", "trench tee jeans", "trench sweater jeans"] },
+  cool: { at: [1, 2], keep: "jeans", r: ["sweater", "aviator sweater", "overcoat sweater", "overcoat sweater scarf", "overcoat sweater scarf toque", "overcoat sweater scarf toque gloves"] },
+  fall: { at: [2, 3], keep: "jeans", r: ["tee", "sweater", "trench sweater", "trench sweater scarf", "overcoat sweater scarf", "overcoat sweater scarf toque", "overcoat sweater scarf toque gloves"] },
+  sun: { at: [2, 3], keep: "", r: ["tee shorts", "tee jeans", "sweater jeans", "aviator sweater jeans", "aviator sweater jeans scarf", "overcoat sweater jeans scarf"] },
+  heat: { at: [0, 0], keep: "", r: ["tee shorts", "tee jeans", "sweater jeans"] },
 };
 
 const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
@@ -36,17 +37,20 @@ function facts(ctx) {
   const s = ctx.state, mode = settingsOf(ctx).option, drive = mode !== "Outfit for walking", mine = mode === "My car", face = ctx.now - (s.touched || 0) < 9e5 ? s.face : "";
   if (!s.at || !Array.isArray(s.t) || s.t.length < 24) return { none: true, car: mine, part: "night", hue: "fog", title: s.missing ? "City not found" : "What to wear", falling: "" };
   const local = ctx.now / 36e5 + s.off / 3600, t0 = Math.round((s.t0 + s.off) / 3600), today = Math.floor(local / 24), hour = Math.floor(local - today * 24), eve = hour >= 20;
-  const cell = h => { const i = h - t0; return i >= 0 && i < s.t.length ? { t: s.t[i], f: s.f[i], bare: s.b[i], c: s.c[i], uv: s.uv[i], p: s.p[i] } : null; };
+  const cell = h => { const i = h - t0; return i >= 0 && i < s.t.length ? { t: s.t[i], f: s.f[i], bare: s.b[i], c: s.c[i], uv: s.uv[i], p: s.p[i], sf: s.sf?.[i] ?? (kindOf(s.c[i]) === "snow" ? .5 : 0), sd: s.sd?.[i] ?? 0 } : null; };
   const day = (today + (eve ? 1 : 0)) * 24, all = Array.from({ length: 14 }, (_, i) => ({ h: 7 + i, ...(cell(day + 7 + i) ?? {}) })).filter(x => typeof x.t === "number");
   const now = eve ? cell(day + 8) : cell(today * 24 + hour), rest = all.filter(x => eve || x.h >= Math.min(hour, 17));
   if (!now || !rest.length) return { none: true, car: mine, part: "night", hue: "fog", title: "What to wear", falling: "" };
   const lo = Math.min(...rest.map(x => x.f)), hi = Math.max(...rest.map(x => x.f)), wetOf = x => (kindOf(x.c) && (kindOf(x.c) === "fog" || x.p >= 35 || (!eve && x.h === hour)) ? kindOf(x.c) : "");
   const kinds = rest.map(wetOf), any = k => kinds.includes(k), clear = rest.filter(x => x.c <= 2).length * 2 > rest.length, uv = Math.max(...rest.map(x => x.uv));
+  // snow that counts: 1 cm from 8 hours back to 8 PM, or 5 cm lying. Flurries that leave nothing do not.
+  let cm = 0; for (let h = (eve ? 7 : hour) - 8; h < 21; h++) { const x = cell(day + h); if (x && (x.p >= 35 || (!eve && h <= hour))) cm += x.sf; }
+  const snowy = cm >= 1, boots = snowy || any("ice") || lo <= -10 || Math.max(...rest.map(x => x.sd)) >= .05;
   // the outfit
-  const key = lo <= -20 ? "cold" : any("snow") || lo <= -10 ? "snow" : any("ice") || (any("rain") && lo <= 0) ? "ice" : lo <= -2 ? "bright" : any("rain") ? (lo >= 15 ? "warmrain" : "rain") : lo >= 18 && hi >= 25 ? "heat" : lo >= 10 ? "sun" : lo >= 4 && clear ? "fall" : "cool";
+  const key = lo <= -20 ? "cold" : lo <= -10 || (snowy && lo <= -6) ? "snow" : snowy || any("ice") || (any("rain") && lo <= 0) ? "ice" : lo <= -2 ? "bright" : any("rain") ? (lo >= 15 ? "warmrain" : "rain") : lo >= 18 && hi >= 25 ? "heat" : lo >= 10 ? "sun" : lo >= 4 && clear ? "fall" : "cool";
   const L = LADDER[key], at = L.at[drive ? 0 : 1], down = Math.min(3, at), up = Math.min(3, L.r.length - 1 - at), n = Math.max(-down, Math.min(up, s.tune || 0));
   const diff = (a, b) => { const A = L.r[at + a].split(" "), B = L.r[at + b].split(" "), plus = B.filter(k => !A.includes(k)), minus = A.filter(k => !B.includes(k)); return plus.length ? [plus[0], minus.length ? "instead" : "added"] : [minus[0], "off"]; };
-  let worn = (L.r[at + n] + " " + L.keep).split(" "); const glare = clear && (uv >= 3 || (lo <= 0 && uv >= 1)); if (glare && !any("rain")) worn.push("sunglasses"); if (uv >= 3 && lo >= 8 && !any("rain")) worn.push("cap");
+  let worn = (L.r[at + n] + " " + L.keep + " " + (boots ? "boots" : any("rain") && lo < 15 ? "rainboots" : "sneakers")).split(" ").filter(Boolean); if (key === "ice" && any("rain") && !snowy) worn.push("umbrella"); const glare = clear && (uv >= 3 || (lo <= 0 && uv >= 1)); if (glare && !any("rain")) worn.push("sunglasses"); if (uv >= 3 && lo >= 8 && !any("rain")) worn.push("cap");
   const base = worn.find(isCoat); let coat = base;
   if (coat && s.coat) { const eq = lo <= -10 ? ["parka", "puffer"] : key === "ice" ? ["puffer", "parka"] : key === "rain" ? ["trench", "trenchnavy", "overcoat"] : lo <= 0 ? ["puffer", "aviator", "aviator2", "overcoat", "parka"] : ["trench", "trenchnavy", "aviator2", "aviator", "overcoat", "puffer"]; coat = eq[(Math.max(0, eq.indexOf(coat)) + s.coat) % eq.length]; }
   else if (coat && today % 2) coat = { trench: "trenchnavy", aviator: "aviator2" }[coat] ?? coat; // the other color every second day
@@ -68,8 +72,8 @@ function facts(ctx) {
   const span = (k, test) => { const h = all.filter(test).map(r => r.h); return worn.includes(k) && h.length && h.length < 13 ? { k, a: h[0], b: h[h.length - 1] + 1 } : null; };
   const timed = [span("umbrella", r => wetOf(r) === "rain"), span("cap", r => r.uv >= 3), span("sunglasses", r => r.uv >= (lo <= 0 ? 1 : 3))].filter(Boolean).filter((v, i, a) => !(v.k === "sunglasses" && a.some(o => o.k === "cap")));
   const coldest = rest.reduce((p, r) => (r.f < p.f ? r : p)), warmest = rest.reduce((p, r) => (r.f > p.f ? r : p)), when = r => (!eve && r.h === hour ? "now" : "at " + hourName(ctx, r.h));
-  const alert = eve ? "Ready for " + hourName(ctx, 8) : lo <= -28 ? "Cover all skin" : any("ice") ? "Black ice risk" : any("snow") ? (drive && s.cleared !== today ? "Clear the car" : "Slippery steps") : nowKind === "rain" ? "Umbrella now" : soon === "rain" ? "Umbrella later" : nowKind === "fog" ? (drive ? "Low beams on" : "Stay visible") : uv >= 3 ? "Wear sunscreen" : glare ? "Bring sunglasses" : Math.min(...rest.map(r => r.t)) <= 3 && drive ? "Watch for ice" : "Up to " + show(ctx, warmest.f, warmest.bare);
-  const snowy = any("snow") || nowKind === "snow", wet = nowKind === "rain" || nowKind === "ice", icy = any("ice") || (Math.min(...rest.map(r => r.t)) <= 0 && Math.max(...all.map(r => r.t)) >= -6 && any("rain"));
+  const alert = eve ? "Ready for " + hourName(ctx, 8) : lo <= -28 ? "Cover all skin" : any("ice") ? "Black ice risk" : snowy ? (drive && s.cleared !== today ? "Clear the car" : "Slippery steps") : nowKind === "rain" ? "Umbrella now" : soon === "rain" ? "Umbrella later" : nowKind === "fog" ? (drive ? "Low beams on" : "Stay visible") : uv >= 3 ? "Wear sunscreen" : glare ? "Bring sunglasses" : Math.min(...rest.map(r => r.t)) <= 3 && drive ? "Watch for ice" : "Up to " + show(ctx, warmest.f, warmest.bare);
+  const wet = nowKind === "rain" || nowKind === "ice", icy = any("ice") || (Math.min(...rest.map(r => r.t)) <= 0 && Math.max(...all.map(r => r.t)) >= -6 && any("rain"));
   const road = eve ? ["Tomorrow's drive", snowy ? "Allow 10 minutes to clear the car" : icy ? "Black ice possible, so leave early" : any("rain") ? "Wet roads, so lights on" : lo <= -20 ? "Snow brush, flashlight, first aid kit" : "Roads look clear"]
     : snowy && s.cleared !== today ? ["Clear all the snow first", "Hood, roof, windows and lights"] : snowy ? ["All clear, take it slow", "Leave more room to stop"] : icy ? ["Black ice possible", "Clear all the glass, then go slowly"] : wet ? ["Leave more room", "Wet roads, so lights on"] : nowKind === "fog" ? ["Low beams, slow down", "Fog until " + hourName(ctx, untilH)] : soon === "rain" ? ["Dry roads for now", line] : lo <= -20 ? ["Winter kit in the car", "Snow brush, flashlight, first aid kit"] : now.t <= 3 ? ["Watch for ice", "Bridges and shade freeze first"] : hi >= 28 ? ["The car heats up fast", "Never leave kids or pets inside"] : glare ? ["Good driving day", "Keep your sunglasses within reach"] : ["Good driving day", "Roads look clear"];
   // The drive comes forward by itself on a morning with snow or ice, and at the hours when it is often opened. Tapped away, it stays away for the day.
@@ -237,7 +241,7 @@ widget = {
     location: { title: "Location", type: "text", default: "", reload: true },
     option: { title: "Show", type: "list", choices: ["Outfit for driving", "Outfit for walking", "My car"], default: "Outfit for driving" },
   },
-  perSettings: ["place", "missing", "t0", "off", "t", "f", "b", "c", "uv", "p", "sun", "at"],
+  perSettings: ["place", "missing", "t0", "off", "t", "f", "b", "c", "uv", "p", "sun", "at", "sf", "sd"],
   initialState: { tune: 0, face: "", drives: [], quiet: 0, hit: [0, 0], way: 1, touched: 0, noted: 0, coat: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
   refreshMinutes: 30,
   async load(ctx) {
@@ -249,11 +253,11 @@ widget = {
       let p; try { p = await location.current({ maxAge: 900, place: true }); } catch (e) { if (!s.at) throw e; s.at = 0; s.t = []; s.place = ""; return; }
       lat = p.latitude; lon = p.longitude; place = p.place?.city || p.place?.name || "";
     }
-    const j = await getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(2) + "&longitude=" + lon.toFixed(2) + "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,weather_code,uv_index,precipitation_probability&daily=sunrise,sunset&forecast_days=3&timezone=auto&timeformat=unixtime", "the forecast"), h = j.hourly;
+    const j = await getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(2) + "&longitude=" + lon.toFixed(2) + "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,weather_code,uv_index,precipitation_probability,snowfall,snow_depth&daily=sunrise,sunset&forecast_days=3&timezone=auto&timeformat=unixtime", "the forecast"), h = j.hourly;
     if (!Array.isArray(h?.time) || !Array.isArray(h.temperature_2m)) throw new Error("The forecast had no hours");
     const v = (key, i, or) => (typeof h[key]?.[i] === "number" ? h[key][i] : or), one = x => Math.round(x * 10) / 10;
     const feel = h.temperature_2m.map((t, i) => feelOf(t ?? 0, v("wind_speed_10m", i, 0), v("dew_point_2m", i, 0)));
-    Object.assign(s, { t0: h.time[0], off: j.utc_offset_seconds || 0, place, missing: false, t: h.temperature_2m.map(t => one(t ?? 0)), f: feel.map(x => one(x[0])), b: feel.map(x => x[1]), c: h.time.map((_, i) => v("weather_code", i, 0)), uv: h.time.map((_, i) => Math.round(v("uv_index", i, 0))), p: h.time.map((_, i) => v("precipitation_probability", i, 100)), sun: (j.daily?.sunrise ?? []).map((r, i) => [r, j.daily.sunset[i]]), at: ctx.now });
+    Object.assign(s, { t0: h.time[0], off: j.utc_offset_seconds || 0, place, missing: false, t: h.temperature_2m.map(t => one(t ?? 0)), f: feel.map(x => one(x[0])), b: feel.map(x => x[1]), c: h.time.map((_, i) => v("weather_code", i, 0)), uv: h.time.map((_, i) => Math.round(v("uv_index", i, 0))), p: h.time.map((_, i) => v("precipitation_probability", i, 100)), sf: h.time.map((_, i) => v("snowfall", i, null)), sd: h.time.map((_, i) => v("snow_depth", i, null)), sun: (j.daily?.sunrise ?? []).map((r, i) => [r, j.daily.sunset[i]]), at: ctx.now });
   },
   render(ctx) {
     const d = facts(ctx), W = ctx.width, H = ctx.height, m = ctx.state.msg; d.fresh = ctx.now - (ctx.state.noted || 0) < 6e3; if (m && d.fresh && !d.none) d.msg = m > 0 ? "Warmest" : d.lo <= -10 ? "Keep it on" : "Lightest";
