@@ -34,6 +34,7 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **One hero.** The coat is the largest thing in every size, because it is the biggest decision.
 - **Large tap areas.** Each half of the control takes the tap, so it works with cold hands and gloves.
 - **One set of icons.** iOS shows Lock Screen widgets in one colour, so `tools/glyphs.py` turns each clothing photo into a clean silhouette with its seams, zips and pockets.
+- **Motion that answers the tap.** The dial you tap bounces, the bar takes on its colour, the new piece springs in and the words move up for warmer, down for lighter. Nothing else moves.
 - **Each size is its own layout.** Larger sizes add information instead of scaling up the small one.
 - **It never waits for a picture.** The photos are packed inside the widget, so the clothes show without a download. If there is no forecast yet, it says so.
 
