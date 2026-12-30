@@ -16,7 +16,7 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **Opens in place.** A tap on the widget turns it to the full outfit, with every piece named. Another tap turns it back.
 - **Looks ahead.** It shows the coldest and warmest points of the day, and tomorrow's outfit in the evening.
 - **Follows the sky.** The background light changes with the time of day and with rain, snow or fog.
-- **Checks the drive.** A car view warns about ice, snow and wet roads.
+- **Knows when you drive.** The car comes forward by itself on snowy or icy mornings and at the hours you usually open it. It names the outfit too, and stays away for the day once tapped away.
 - **Works on the Lock Screen** in three sizes, with icons cut from the same clothes.
 
 ![The full outfit after a tap](screenshots/expanded.png)
@@ -32,6 +32,7 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 ## Design decisions
 
 - **One hero.** The coat is the largest thing in every size, because it is the biggest decision.
+- **No calendar, no setup.** The first idea was to read a calendar to know when to show the car. It needed an account, a daily task and more settings. Instead, the car is the last piece of the outfit, and the widget remembers on the phone when it gets opened.
 - **Large tap areas.** Each half of the control takes the tap, so it works with cold hands and gloves.
 - **One set of icons.** iOS shows Lock Screen widgets in one colour, so `tools/glyphs.py` turns each clothing photo into a clean silhouette with its seams, zips and pockets.
 - **Motion that answers the tap.** The dial you tap bounces, the bar takes on its colour, the new piece springs in and the words move up for warmer, down for lighter. Nothing else moves.
@@ -64,7 +65,7 @@ To rebuild: `python3 tools/pack.py`, `python3 tools/glyphs.py`, then `sh tools/b
 node tests/qa.cjs
 ```
 
-The test draws the widget across temperatures from −38° to 34°, 12 weather types, 8 times of day, every size and every setting, with repeated taps. It also opens and closes the full outfit, and covers a failed forecast, an unknown city and refused location.
+The test draws the widget across temperatures from −38° to 34°, 12 weather types, 8 times of day, every size and every setting, with repeated taps. It also plays through the drive: snow, ice, habits, and tapping it away. It also opens and closes the full outfit, and covers a failed forecast, an unknown city and refused location.
 
 ## Credits
 
