@@ -1,0 +1,26 @@
+const fs=require("fs"),vm=require("vm");const code=fs.readFileSync((process.argv[2]||__dirname+"/../widget.js"),"utf8");
+const files=new Set(fs.readdirSync(__dirname+"/.."));
+let mode={};const g={console,Math,Date,JSON,Intl,setTimeout,encodeURIComponent,Promise,URL};
+const mk=t=>(...a)=>{const n={type:t,props:{},kids:[]};const add=x=>{if(Array.isArray(x))x.forEach(add);else if(x&&x.type&&x.kids)n.kids.push(x);else if(typeof x==="string"||typeof x==="number")(t==="Image"||t==="Icon")&&n.url===undefined?n.url=x:n.kids.push({type:"str",text:String(x),kids:[],props:{}});else if(x&&typeof x==="object")Object.assign(n.props,x)};a.forEach(add);return n};
+for(const t of "VStack HStack ZStack Grid GridRow Group Spacer Divider Text Icon Image Rectangle RoundedRectangle Circle Ellipse Capsule Path Dots Gauge Progress Chart Button Toggle Link List Header Canvas".split(" "))g[t]=mk(t);
+let SEEN=new Set(),stops=0,rects=0,blurs=0,shadows=0,area=0;g.Path2D=class{moveTo(){}lineTo(){}quadraticCurveTo(){}closePath(){}};
+const fc=new Proxy({},{get:(t,k)=>k in t?t[k]:k==="getTransform"?()=>({c:0,d:1}):k==="layer"?(o,f)=>{blurs++;f()}:/create.*Gradient/.test(String(k))?()=>({addColorStop(){stops++}}):k==="fillRect"?()=>{rects++}:()=>{},set:(t,k,v)=>{if(k==="shadowBlur"&&v)shadows++;return true}});
+g.Canvas=(p,f)=>{if(!SEEN.has(p.key)){SEEN.add(p.key);const w=p.width||342,h=p.height||162;area+=w*h;f(fc,w,h)}return{type:"Canvas",props:p,kids:[]}};
+g.storage={get:(k,d)=>d,set(){},remove(){}};
+g.location={current:async()=>{if(mode.noLoc)throw Error("no");return{latitude:43.65,longitude:-79.5,place:{city:"Toronto"}}}};
+let reply;g.fetch=async u=>{if(u.includes("githubusercontent")){if(mode.photo==="throw")throw Error("x");return{ok:mode.photo!==429,status:200}}
+ if(u.includes("geocoding"))return{ok:true,json:async()=>({results:mode.noCity?[]:[{name:"Calgary",admin1:"Alberta",country_code:"CA",latitude:51,longitude:-114}]})};
+ if(mode.api)return{ok:false,status:mode.api,text:async()=>"err"};return{ok:true,status:200,json:async()=>reply}};
+g.globalThis=g;vm.createContext(g);vm.runInContext(code,g);const W=vm.runInContext("widget",g);
+const walk=(n,f)=>{f(n);n.kids.forEach(k=>walk(k,f))};const fams={small:[162,162],medium:[342,162],large:[342,358],extraLarge:[342,554]};
+const base=Date.UTC(2026,11,29,5)/1000;
+function wx(t,code,wind,rise){const n=72,time=[...Array(n)].map((_,i)=>base+i*3600);return{utc_offset_seconds:-18000,hourly:{time,temperature_2m:time.map((_,i)=>t+4*Math.sin((i%24-9)/24*6.283)),dew_point_2m:time.map(()=>t-3),wind_speed_10m:time.map(()=>wind),weather_code:time.map(()=>code),uv_index:time.map((_,i)=>i%24>9&&i%24<16&&t>10?6:0),precipitation_probability:time.map(()=>90)},daily:{sunrise:[0,1,2].map(d=>base+d*86400+rise*3600),sunset:[0,1,2].map(d=>base+d*86400+17*3600)}}}
+const mkctx=(st,fam,now,opt,loc,large)=>({state:st,family:fam,width:fams[fam][0],height:fams[fam][1],now,locale:"en-CA",timeZone:"America/Toronto",units:{temperature:"celsius",system:"metric",hours:12},isPreview:false,process:"widget",largeText:large,settings:{location:loc||"",option:opt}});
+let n=0,bad={};const fail=(k,x)=>{(bad[k]??=[]).push(x)};
+const texts=t=>{const o=[];walk(t,x=>x.type==="str"&&o.push(x.text));return o};
+function test(ctx,tag,o={}){let t;try{t=W.render(ctx)}catch(e){return fail("render threw: "+e.message,tag)}n++;const im=[],tx=texts(t);walk(t,x=>{if(x.type==="Image")fail("still downloads",tag);if(x.type==="Canvas"&&/^(p-|car-)/.test(x.props.key))im.push({url:x.props.key.replace(/^p-/,"").replace(/\d+x\d+$|[\d.]+x[\d.]+$/,"")});for(const k of["width","height","font","opacity"])if(typeof x.props[k]==="number"&&!(x.props[k]>=0))fail("bad "+k,tag);if(x.props.offset&&!(Number.isFinite(x.props.offset.x)&&Number.isFinite(x.props.offset.y)))fail("bad offset",tag)});
+ 
+ if(tx.some(s=>/NaN|undefined|null|Infinity/.test(s)))fail("bad text",tag+tx);
+ if(o.photos&&!ctx.largeText&&!im.length)fail("NO CLOTHES",tag);if(o.shapes&&!ctx.largeText){let s=0;walk(t,x=>{if(x.props.id&&String(x.props.id).startsWith("p-"))s++});if(!s)fail("NO SHAPES",tag)}
+ return{im:im.map(i=>i.url.split("/").pop().replace(".png","")),tx,t}}
+(async()=>{const opts=["Outfit for driving"];reply=wx(-8,3,20,7.8);const now=(base+13*3600)*1000;for(const f of["small","medium","large"]){for(const a of["warmer","details","drive","away"]){const st=structuredClone(W.initialState);await W.load(mkctx(st,f,now,opts[0]));if(a==="drive")st.face="all",st.touched=now;if(a==="away")st.face="car",st.touched=now;const c=mkctx(st,f,now,opts[0]);let best=1e9,e;for(let q=0;q<3;q++){const s2=structuredClone(st),c2={...c,state:s2};SEEN.clear();stops=rects=blurs=shadows=area=0;const t=performance.now();await W.actions[a](c2);W.render(c2);e=W.timeline(c2);for(const x of e)W.render({...c2,now:x.at,state:{...s2,...x.state}});best=Math.min(best,performance.now()-t)}console.log(f.padEnd(7),a.padEnd(8),Math.round(best)+"ms",(e.length+1)+" versions",SEEN.size+" pictures",stops+" colour points",rects+" strips",blurs+" blurs",shadows+" shadows")}}})()

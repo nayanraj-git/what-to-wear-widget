@@ -118,7 +118,7 @@ const right = { frameAlign: "trailing", textAlign: "trailing" };
 const PAD = 12;
 // Motion: one soft spring with no bounce, a little quicker for the control under the finger. Views fade as a whole page;
 // inside a page a piece keeps its id, so it glides to its new place, and what is new fades in.
-const QUICK = { curve: "smooth", duration: .28 }, EASE = { curve: "smooth", duration: .42 };
+const QUICK = { curve: "smooth", duration: .14 }, EASE = { curve: "smooth", duration: .22 };
 const photo = (k, x, y, w, h) => { const H = Math.min(h, w / RATIO[k]), W = H * RATIO[k], pad = Math.min(PAD, Math.ceil(Math.max(W, H) * .09) + 1), fw = Math.ceil(W) + pad * 2, fh = Math.ceil(H) + pad * 2;
   return Canvas({ key: "p-" + k + fw + "x" + fh, id: "p-" + k, label: NAME[k], width: fw, height: fh, margin: -pad, offset: { x: x - fw / 2 + pad, y: y - fh / 2 + pad }, transition: "opacity", animation: EASE }, c => paint(c, k, pad, pad, W, H)); };
 
@@ -264,7 +264,10 @@ widget = {
       d.none ? [T(d.title, 18, 16, W - 36, ctx.largeText ? 24 : 17, { weight: "bold" }), T(ctx.state.missing ? "Check the spelling" : "No forecast yet", 18, ctx.largeText ? 50 : 40, W - 36, ctx.largeText ? 22 : 13, { weight: "medium", color: SOFT }), ctx.largeText ? null : resting(ctx, W, H)]
         : d.face === "all" ? page("all", details(ctx, d, W, H)) : ctx.largeText ? page(d.car ? "car" : "fit", largeView(ctx, d, W, H)) : d.car ? page("car", carView(ctx, d, W, H)) : page("fit", H > 250 ? falling(d, W, H - 200, d.hour, 0, 84) : falling(d, W * (W > 200 ? .42 : .4), H - 74, d.hour, W * (W > 200 ? .57 : .58), 8), outfitView(ctx, d, W, H)));
   },
-  timeline(ctx) { const h = Math.floor(ctx.now / 36e5), back = ctx.now - (ctx.state.noted || 0) < 6e3 ? [{ at: ctx.now + 7e3, state: { msg: 0 } }] : []; return back.concat((ctx.state.face ? [1] : ctx.now - (ctx.state.touched || 0) < 6e4 ? [1] : [1, 2, 3, 4, 5]) /* right after a tap only the next hours are made ready, so the answer comes sooner; the next load makes the rest */.map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "" } }))); },
+  // Right after a tap nothing is made ready but the outfit's name, which comes back after 7 seconds: each version more is drawn
+  // while the person waits. The next load, within the half hour, makes the hours to come.
+  timeline(ctx) { const h = Math.floor(ctx.now / 36e5), s = ctx.state, ago = ctx.now - (s.touched || 0);
+    return ago < 6e4 ? (ctx.now - (s.noted || 0) < 6e3 && !s.face ? [{ at: ctx.now + 7e3, state: { msg: 0 } }] : []) : [1, 2, 3, 4, 5].map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "" } })); },
   actions: {
     async details(ctx) { const s = ctx.state, d = facts(ctx); s.msg = 0; s.touched = ctx.now; if (d.car && !d.mine && !d.face) s.quiet = d.today; s.face = d.face === "all" || (d.car && !d.mine) ? "" : "all"; },
     async away(ctx) { await widget.actions.details(ctx); },

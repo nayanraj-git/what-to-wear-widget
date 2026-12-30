@@ -32,23 +32,28 @@ function open(k) {
 const HEX = Array.from({ length: 256 }, (_, n) => (n + 256).toString(16).slice(1));
 // Paints one piece into the box x, y, w, h.
 function paint(c, k, x, y, w, h, shadow = true) {
-  const navy = k === "trenchnavy", P = open(navy ? "trench" : k), { Y, U, V } = P, nw = Math.min(P.w, Math.ceil(w * 1.35)), nh = Math.min(P.h, Math.ceil(h * 1.35)), sx = w / nw, sy = h / nh, line = new Path2D(), byte = v => HEX[v < 0 ? 0 : v > 255 ? 255 : v + .5 | 0];
+  const navy = k === "trenchnavy", P = open(navy ? "trench" : k), { Y, U, V } = P, fine = Math.max(w, h) < 62 ? 1.9 : 1.3, nw = Math.min(P.w, Math.ceil(w * fine)), nh = Math.min(P.h, Math.ceil(h * fine)), sx = w / nw, sy = h / nh, line = new Path2D(), byte = v => HEX[v < 0 ? 0 : v > 255 ? 255 : v + .5 | 0];
   let X = 0, Z = 0; for (const s of P.shapes) for (const [a, b] of s) { X = Math.max(X, a); Z = Math.max(Z, b); }
   for (const s of P.shapes) { s.forEach(([a, b], i) => { const [m, n] = s[(i + 1) % s.length], ax = x + a / X * w, ay = y + b / Z * h, bx = x + m / X * w, by = y + n / Z * h; if (!i) line.moveTo((ax + bx) / 2, (ay + by) / 2); else line.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2); }); const [a, b] = s[0], [m, n] = s[1]; line.quadraticCurveTo(x + a / X * w, y + b / Z * h, x + (a + m) / 2 / X * w, y + (b + n) / 2 / Z * h); line.closePath(); }
-  const soft = (M, i, j) => { const u = Math.max(0, Math.min(M.w - 1, (i - 1.5) / 4)), v = Math.max(0, Math.min(M.h - 1, (j - 1.5) / 4)), a = u | 0, b = v | 0, A = Math.min(a + 1, M.w - 1), D = Math.min(b + 1, M.h - 1), p = u - a, q = v - b, o = M.out, S = M.S; return (o[b * S + a] * (1 - p) + o[b * S + A] * p) * (1 - q) + (o[D * S + a] * (1 - p) + o[D * S + A] * p) * q; };
-  if (shadow) { c.save(); c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = Math.max(w, h) * .07; c.shadowOffsetY = Math.max(w, h) * .03; c.fillStyle = "#15161a"; c.fill(line, "evenodd"); c.restore(); }
+  // The colors are stored at a quarter of the size: one row of them is blended for each strip, not one point at a time.
+  const row = (M, j, to) => { const v = Math.max(0, Math.min(M.h - 1, (j - 1.5) / 4)), b = v | 0, q = v - b, o = b * M.S, p = Math.min(b + 1, M.h - 1) * M.S, m = M.out; for (let i = 0; i < M.w; i++) to[i] = m[o + i] * (1 - q) + m[p + i] * q; to[M.w] = to[M.w - 1]; };
+  const RU = new Float32Array(U.w + 1), RV = new Float32Array(V.w + 1), small = Math.max(w, h) < 62, at = [], left = [], part_ = [];
+  for (let i = 0; i < nw; i++) { at[i] = Math.floor((i + .5) * P.w / nw); const u = Math.max(0, Math.min(U.w - 1, (at[i] - 1.5) / 4)); left[i] = u | 0; part_[i] = u - left[i]; }
+  if (shadow && !small) { c.save(); c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = Math.max(w, h) * .07; c.shadowOffsetY = Math.max(w, h) * .03; c.fillStyle = "#15161a"; c.fill(line, "evenodd"); c.restore(); }
   c.save(); c.clip(line, "evenodd"); const m = c.getTransform();
-  c.layer({ filter: "blur(" + (sy * .42 * Math.hypot(m.c, m.d)).toFixed(2) + "px)" }, () => {
-    for (let n = 0; n < nh; n++) { const j = Math.floor((n + .5) * P.h / nh), top = y + n * sy - (n ? 0 : 2), tall = sy * 1.6 + (n ? 0 : 2), dots = []; let last = null, held = null;
-      for (let i = 0; i < nw; i++) { const f = Math.floor((i + .5) * P.w / nw), L = Y.out[j * Y.S + f] + 128, l = navy ? L * .42 - 3 : L, u = navy ? L * .095 + 2 : soft(U, f, j), v = navy ? L * -.057 : soft(V, f, j), r = l + v / .713, b = l + u / .564, C = [r, (l - .299 * r - .114 * b) / .587, b];
+  const strips = () => {
+    for (let n = 0; n < nh; n++) { const j = Math.floor((n + .5) * P.h / nh), top = y + n * sy - (n ? 0 : 2), tall = sy * 1.6 + (n ? 0 : 2), dots = [], line = j * Y.S; let last = null, held = null; if (!navy) { row(U, j, RU); row(V, j, RV); }
+      for (let i = 0; i < nw; i++) { const f = left[i], z = part_[i], L = Y.out[line + at[i]] + 128, l = navy ? L * .42 - 3 : L, u = navy ? L * .095 + 2 : RU[f] + (RU[f + 1] - RU[f]) * z, v = navy ? L * -.057 : RV[f] + (RV[f + 1] - RV[f]) * z, r = l + v / .713, b = l + u / .564, C = [r, (l - .299 * r - .114 * b) / .587, b];
         // a point between two others is left out where the straight line says the same
-        if (last && held && i < nw - 1) { const q = (held.i - last.i) / (i - last.i); if (held.i - last.i < 6 && C.every((e, z) => Math.abs(last.C[z] + (e - last.C[z]) * q - held.C[z]) < 1.6)) { held = { i, C }; continue; } }
+        if (last && held && i < nw - 1) { const q = (held.i - last.i) / (i - last.i); if (held.i - last.i < 6 && Math.abs(last.C[0] + (C[0] - last.C[0]) * q - held.C[0]) < 2.2 && Math.abs(last.C[1] + (C[1] - last.C[1]) * q - held.C[1]) < 2.2 && Math.abs(last.C[2] + (C[2] - last.C[2]) * q - held.C[2]) < 2.2) { held = { i, C }; continue; } }
         if (held) { dots.push(held); last = held; } held = { i, C }; }
       dots.push(held);
       // iOS takes few color stops in one gradient, so a long row is painted in parts
       for (let a = 0; a < dots.length - 1; a += 40) { const part = dots.slice(a, a + 41), X = q => x + (q.i + .5) * sx, A = X(part[0]), B = X(part[part.length - 1]), g = c.createLinearGradient(A, 0, B, 0); part.forEach(q => g.addColorStop((X(q) - A) / (B - A), "#" + q.C.map(byte).join(""))); c.fillStyle = g; const l = a ? A : x - 2, r = a + 41 >= dots.length ? x + w + 2 : B + .3; c.fillRect(l, top, r - l, tall); }
     }
-  }); c.restore();
+  };
+  // a small piece needs no softening: its strips are finer than the eye
+  if (small) strips(); else c.layer({ filter: "blur(" + (sy * .42 * Math.hypot(m.c, m.d)).toFixed(2) + "px)" }, strips); c.restore();
 }
 // The car on the grid of its photo, 1092 x 510: the body, then its snow or its lights.
 function car(c, left, k, pic) {
