@@ -35,7 +35,7 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **No calendar, no setup.** The first idea was to read a calendar to know when to show the car. It needed an account, a daily task and more settings. Instead, the car is the last piece of the outfit, and the widget remembers on the phone when it gets opened.
 - **Real buttons, not invisible ones.** The first version laid clear tap areas around the artwork, so a tap had no visible answer. Now the clothes and labels sit inside the buttons, and iOS dims them at once. "Too cold" and "Too warm" are two separate buttons, big enough for gloves. On a real iPhone the press highlight then showed as a square, so every button is now cut to a round shape that follows the widget's own corners.
 - **One set of icons.** iOS shows Lock Screen widgets in one colour, so `tools/glyphs.py` turns each clothing photo into a clean silhouette with its seams, zips and pockets.
-- **Motion that answers the tap.** The button you tap takes on its colour, its icon bounces, the new piece springs in and the text says what changed for a few seconds.
+- **One soft motion.** Early versions bounced and popped. Now everything shares one soft spring: a new view fades in as a single page, clothes glide or fade in place, the words roll like numbers, and snow stays still under a tap.
 
 ![After a tap on Too cold](screenshots/tapped.png)
 
