@@ -118,8 +118,8 @@ const right = { frameAlign: "trailing", textAlign: "trailing" };
 const PAD = 12;
 // Motion. A control answers at once, a piece springs in, and pieces land one after the other.
 const QUICK = { curve: "snappy", duration: .32 }, CALM = { curve: "smooth", duration: .55 }, land = (i = 0) => ({ curve: "bouncy", duration: .46 + i * .07 });
-const photo = (k, x, y, w, h, i = 0) => { const H = Math.min(h, w / RATIO[k]), W = H * RATIO[k], fw = Math.ceil(W) + PAD * 2, fh = Math.ceil(H) + PAD * 2;
-  return Canvas({ key: "p-" + k + fw + "x" + fh, id: "p-" + k, label: NAME[k], width: fw, height: fh, offset: { x: x - fw / 2, y: y - fh / 2 }, transition: "scale", animation: land(i) }, c => paint(c, k, PAD, PAD, W, H)); };
+const photo = (k, x, y, w, h, i = 0) => { const H = Math.min(h, w / RATIO[k]), W = H * RATIO[k], pad = Math.min(PAD, Math.ceil(Math.max(W, H) * .09) + 1), fw = Math.ceil(W) + pad * 2, fh = Math.ceil(H) + pad * 2;
+  return Canvas({ key: "p-" + k + fw + "x" + fh, id: "p-" + k, label: NAME[k], width: fw, height: fh, margin: -pad, offset: { x: x - fw / 2 + pad, y: y - fh / 2 + pad }, transition: "scale", animation: land(i) }, c => paint(c, k, pad, pad, W, H)); };
 
 // Too cold and Too warm: a ring with one part for each tap that is left.
 function dial(d, which, x, y, size, hits) {
@@ -129,17 +129,14 @@ function dial(d, which, x, y, size, hits) {
     ZStack({ width: size - 13, height: size - 13, offset: { x: x + 6.5, y: y + 6.5 }, background: lit ? fill : "#FFFFFF26", clip: "circle", opacity: can || lit ? 1 : .45, animation: QUICK }, Icon(cold ? "snowflake" : "sun", { font: size * .42, weight: "semibold", color: WHITE, effect: { value: hits } })),
   ];
 }
+// Two real buttons. What a finger lands on is inside the button, so iOS dims it at once.
 function bar(ctx, d, x, y, w, h, large) {
-  const hit = ctx.state.hit ?? [0, 0], way = ctx.state.way > 0 ? "push:bottom" : "push:top";
-  const wide = w > 260, small = w < 160, mid = large ? [] : d.msg ? d.msg : d.did ? [NAME[d.did[0]].replace(" coat", ""), d.did[1]] : wide ? [] : ["Too cold", "or warm?"], s = small ? 40 : large ? 42 : h - 4, p = (h - s) / 2, half = w / 2 - 6, words = { weight: "semibold", height: h, minScale: large ? .9 : .75 }, lw = large ? 106 : 68, ls = large ? 22 : 15;
-  return [
-    Capsule({ width: w, height: h, offset: { x, y }, fill: "#090E18A6" }), Capsule({ width: w, height: h, offset: { x, y }, fill: { linear: ["#FFFFFF24", "#FFFFFF0D"], from: "top", to: "bottom" } }), Capsule({ width: w, height: h, offset: { x, y }, stroke: "#FFFFFF33", lineWidth: .6 }),
-    [["#3C8DFF", d.n / (d.up || 1), "leading", "trailing"], ["#FF8A2B", -d.n / (d.down || 1), "trailing", "leading"]].map(([ink, v, from, to], i) => Capsule({ id: "wash" + i, width: w, height: h, offset: { x, y }, fill: { linear: [ink + "80", ink + "26", ink + "00"], from, to }, opacity: Math.max(0, Math.min(1, v)), animation: CALM })),
-    dial(d, "cold", x + p, y + p, s, hit[0]), dial(d, "warm", x + w - s - p, y + p, s, hit[1]),
-    wide ? [T("Too cold", x + s + p + 7, y, lw, ls, { ...words, color: d.next.up ? WHITE : "#FFFFFFB3" }), T("Too warm", x + w - s - p - 7 - lw, y, lw, ls, { ...words, ...right, color: d.next.down ? WHITE : "#FFFFFFB3" })] : null,
-    mid.length ? VStack({ id: "mid" + mid.join("") + (d.msg ? hit[0] + hit[1] : ""), cornerRadius: 3, transition: way, animation: QUICK, spacing: 0, width: wide ? 64 : w - 2 * (s + p) - 2, height: h, offset: { x: x + w / 2 - (wide ? 32 : w / 2 - s - p - 1), y } }, mid.map(m => Text(m, { font: small ? 12 : 13, weight: "semibold", color: WHITE, lineLimit: 1, minScale: .9, contentTransition: "interpolate" }))) : null,
-    Button({ action: "warmer", label: "Too cold", offset: { x, y: y - 6 } }, Rectangle({ fill: "clear", width: half, height: h + 6 })), Button({ action: "lighter", label: "Too warm", offset: { x: x + w / 2 + 6, y: y - 6 } }, Rectangle({ fill: "clear", width: half, height: h + 6 })),
-  ];
+  const hit = ctx.state.hit ?? [0, 0], wide = w > 260, gap = 6, kw = (w - gap) / 2;
+  return ["cold", "warm"].map((which, i) => { const cold = !i, can = cold ? d.next.up : d.next.down, v = Math.max(0, cold ? d.n / (d.up || 1) : -d.n / (d.down || 1)), ink = cold ? "#3C8DFF" : "#FF8A2B", kx = x + i * (kw + gap), o = { radius: 20, width: kw, height: h }, s = wide || large ? (wide && large ? 38 : 42) : 32, word = cold ? "Too cold" : "Too warm", quiet = can ? WHITE : "#FFFFFFB3";
+    return press(kx, y, kw, h, word, cold ? "warmer" : "lighter", [
+      RoundedRectangle({ ...o, fill: { linear: ["#2B313D", "#191D26"], from: "top", to: "bottom" } }), RoundedRectangle({ ...o, id: "wash" + i, fill: { linear: [ink + "99", ink + "40"], from: "top", to: "bottom" }, opacity: Math.min(1, v), animation: CALM }), RoundedRectangle({ ...o, stroke: "#FFFFFF2E", lineWidth: .8 }),
+      wide ? [dial(d, which, 7, (h - s) / 2, s, hit[i]), T(word, large ? 49 : 56, 0, kw - (large ? 53 : 62), large ? 22 : 15, { weight: "semibold", height: h, minScale: large ? 1 : .7, color: quiet })]
+        : [dial(d, which, (kw - s) / 2, large ? (h - s) / 2 : 3, s, hit[i]), large ? null : T(word, 2, 35, kw - 4, kw < 80 ? 12 : 13, { weight: "semibold", color: quiet, frameAlign: "center", textAlign: "center" })]], true); });
 }
 // The hours still to come, with a dot for now, then the pieces that have their own hours.
 function dayLine(d, x, y, w) {
@@ -163,38 +160,39 @@ function clothes(d, x, y, w, h, names) { // the coat at the left, up to 4 pieces
 }
 
 function outfitView(ctx, d, W, H) {
-  const f = ctx.family, big = ctx.largeText ? 1 : 0;
-  if (f === "small") return [photo(d.big, W - 32, 49, 52, 80), T(d.temp, 14, 12, 74, 34, { weight: "light", contentTransition: "numericText" }), T("Feels like " + d.feel, 15, 53, 88, 13, { weight: "medium", color: SOFT }), T(NAME[d.big], 15, 71, 88, 13, { weight: "bold" }), d.eve ? T("tomorrow", 15, 88, 88, 13, { weight: "medium", color: SOFT }) : null, bar(ctx, d, 8, H - 56, W - 16, 48)];
+  const f = ctx.family, open = (x, y, w, h, kids) => press(x, y, w, h, SHOW, "details", kids), note = d.msg ? d.msg : d.fresh && d.did ? NAME[d.did[0]].replace(/ (coat|boots)$/, "") + " " + d.did[1].replace("instead", "on") : "";
+  // what the last tap did stands for a moment where the outfit is named
+  const say = (t, x, y, w, size) => T(note || t, x, y, w, size, { id: "say" + (note ? note + ctx.state.tick : ""), weight: "bold", color: note ? (ctx.state.way > 0 ? "#8CC4FF" : "#FFC48A") : WHITE, transition: ctx.state.way > 0 ? "push:bottom" : "push:top", animation: QUICK });
+  if (f === "small") return [open(8, 8, W - 16, H - 74, [photo(d.big, W - 34, 50, 50, 78), T(d.temp, 14, 11, 74, 34, { weight: "light", contentTransition: "numericText" }), T(d.eve ? "Tomorrow " + d.feel : "Feels like " + d.feel, 15, 51, 86, 13, { weight: "medium", color: SOFT }), say(NAME[d.big], 15, 69, 86, 13)]), bar(ctx, d, 8, H - 62, W - 16, 54)];
   if (f === "medium") {
     const x = 196, w = W - x - 8, a = d.side[1] ?? d.side[0], b = d.side[0];
-    return [photo(d.big, x + w * .34, H / 2, w * .64, H - 26), photo(d.did && d.did[1] !== "off" && d.side.includes(d.did[0]) && d.did[0] !== b ? d.did[0] : a, W - 41, H * .29, 50, 54, 1), photo(b, W - 42, H * .72, 52, 54, 2),
-      T(d.temp, 17, 12, 90, 34, { weight: "light", contentTransition: "numericText" }), T("Feels like " + d.feel + (d.eve ? " tomorrow" : ""), 18, 51, 170, 13, { weight: "medium", color: SOFT }), T(d.two, 18, 70, 172, 15, { weight: "bold" }), bar(ctx, d, 10, H - 59, 184, 50)];
+    return [open(8, 8, 188, H - 74, [T(d.temp, 17, 11, 90, 34, { weight: "light", contentTransition: "numericText" }), T("Feels like " + d.feel + (d.eve ? " tomorrow" : ""), 18, 50, 170, 13, { weight: "medium", color: SOFT }), say(d.two, 18, 68, 172, 15)]),
+      open(200, 8, W - 208, H - 16, [photo(d.big, x + w * .34, H / 2, w * .64, H - 26), photo(d.did && d.did[1] !== "off" && d.side.includes(d.did[0]) && d.did[0] !== b ? d.did[0] : a, W - 41, H * .29, 50, 54, 1), photo(b, W - 42, H * .72, 52, 54, 2)]), bar(ctx, d, 8, H - 62, 188, 54)];
   }
-  const xl = f === "extraLarge", rows = Math.min(xl ? 2 : 1, d.timed.length), foot = H - 61, line = foot - 34 - rows * 31, top = 74;
+  const xl = f === "extraLarge", rows = Math.min(xl ? 2 : 1, d.timed.length), foot = H - 64, line = foot - 34 - rows * 31, top = 74;
   const stage = xl ? line - 118 : line - 4;
-  return [clothes(d, 12, top, W - 30, stage - top, xl), T(d.line, 18, 17, W - 122, 17, { weight: "medium", color: SOFT }), T(d.two, 18, 39, W - 122, 17, { weight: "bold" }), T(d.temp, W - 112, 10, 94, 44, { weight: "light", ...right, contentTransition: "numericText" }), T("Feels like " + d.feel, W - 122, 61, 104, 13, { weight: "medium", color: SOFT, ...right }),
-    xl ? hoursBlock(ctx, d, 18, stage + 6, W - 36, 96) : null, dayLine(d, 18, line, W - 36), d.timed.slice(0, rows).map((v, i) => timedLine(ctx, d, v, 18, line + 31 * (i + 1), W - 36)), bar(ctx, d, 10, foot, W - 20, 52)];
+  return [open(8, 8, W - 16, foot - 12, [clothes(d, 12, top, W - 30, stage - top, xl), T(d.line, 18, 17, W - 122, 17, { weight: "medium", color: SOFT }), say(d.two, 18, 39, W - 122, 17), T(d.temp, W - 112, 10, 94, 44, { weight: "light", ...right, contentTransition: "numericText" }), T("Feels like " + d.feel, W - 122, 61, 104, 13, { weight: "medium", color: SOFT, ...right }),
+    xl ? hoursBlock(ctx, d, 18, stage + 6, W - 36, 96) : null, dayLine(d, 18, line, W - 36), d.timed.slice(0, rows).map((v, i) => timedLine(ctx, d, v, 18, line + 31 * (i + 1), W - 36))]), bar(ctx, d, 8, foot, W - 16, 56)];
 }
 function hoursBlock(ctx, d, x, y, w, h) { // bars for the day, the taller the warmer
   const v = d.hours.map(r => r.f), lo = Math.min(...v), hi = Math.max(...v), n = v.length, s = w / n;
   return [d.hours.map((r, i) => { const b = (h - 26) * (.34 + .66 * (r.f - lo) / (hi - lo || 1)); return RoundedRectangle({ radius: 4, fill: heat(r.f), opacity: !d.eve && r.h < d.hour ? .35 : 1, width: s - 4, height: b, offset: { x: x + i * s + 2, y: y + h - 22 - b } }); }), [7, 14, 20].map((q, i) => T(hourName(ctx, q), i === 0 ? x : i === 1 ? x + w / 2 - 30 : x + w - 60, y + h - 18, 60, 13, { weight: "medium", color: SOFT, frameAlign: ["leading", "center", "trailing"][i] }))];
 }
-// The widget's whole face is a button: a tap turns it to the full outfit and back, so it does not open the app.
-const tap = (x, y, width, height, label, action = "details") => Button({ action, label, offset: { x, y } }, Rectangle({ fill: "clear", width, height }));
+// A button with its picture and words inside. They keep the widget's own coordinates, or with `own` those of the button.
+const press = (x, y, width, height, label, action, kids, own) => Button({ action, label, offset: { x, y } }, ZStack({ align: "topLeading", frameAlign: "topLeading", width, height }, Rectangle({ fill: "#FFFFFF01", width, height }), ZStack({ align: "topLeading", frameAlign: "topLeading", width, height, offset: own ? { x: 0, y: 0 } : { x: -x, y: -y } }, kids)));
 const SHOW = "Show the full outfit";
-const more = (d, W, H, l = SHOW, all) => { const go = d.car && !d.mine ? "away" : "details"; return (d.car && d.canClear ? (H > 250 ? [tap(8, 62, W - 16, H - 70, l, go), all && tap(8, 8, W - 16, 46, l, go)] : W < 200 ? [tap(8, 8, W - 16, H - 68, l, go), all && tap(8, H - 52, W - 16, 44, l, go)] : [tap(8, 8, W - 128, H - 16, l, go), tap(W - 112, 66, 104, H - 74, l, go), all && tap(W - 112, 8, 104, 50, l, go)])
-  : [tap(8, 8, W - 16, H - 82, l, go), W > 200 && H < 250 ? tap(208, H - 66, W - 216, 58, l, go) : null, d.car ? tap(8, H - 66, W > 200 && H < 250 ? 192 : W - 16, 58, l, go) : null]); };
 function details(ctx, d, W, H) { // the full outfit, and the car as its last piece
   const small = W < 200, tall = H > 250, mid = !small && !tall, all = ORDER.filter(k => d.worn.includes(k)), worn = all.length > 8 ? all.filter(k => k !== "tee") : all, B = mid ? [208, H - 66, W - 216, 58] : [8, H - 66, W - 16, 58];
-  const ride = [RoundedRectangle({ radius: 18, width: B[2], height: B[3], offset: { x: B[0], y: B[1] }, fill: { linear: ["#FFFFFF2B", "#FFFFFF14"], from: "top", to: "bottom" } }), photo("car", B[0] + (mid ? 40 : small ? 50 : 66), B[1] + 28, mid ? 64 : small ? 82 : 104, 42, 5),
-    ctx.largeText ? null : tall ? [T("Drive", 142, B[1] + 9, W - 160, 17, { weight: "bold" }), T(d.road[0], 142, B[1] + 31, W - 160, 13, { weight: "medium", color: SOFT })] : T("Drive", B[0] + (mid ? 78 : 98), B[1], 46, 15, { weight: "bold", height: 58 }), Button({ action: "drive", label: "Show the drive", offset: { x: B[0], y: B[1] } }, Rectangle({ fill: "clear", width: B[2], height: B[3] }))];
-  const back = d.mine ? more(d, W, H, "Back", true) : [more(d, W, H, "Back")[0], mid ? tap(8, H - 66, 192, 58, "Back") : null, ride];
-  if (ctx.largeText) return [Text(worn.map(k => NAME[k]).join(", "), { font: 22, weight: "bold", color: WHITE, lineLimit: small ? 3 : tall ? 9 : 3, minScale: .7, width: W - 32, frameAlign: "leading", offset: { x: 16, y: 14 } }), back];
-  const cols = mid ? 5 : 4, rows = mid ? 2 : Math.ceil(worn.length / cols), top = small ? 34 : tall ? 46 : 36, room = (small ? 92 : tall ? H - 170 : H - 11) - top, rh = Math.min(room / rows, tall ? 104 : 60), y0 = top + (room - rh * rows) / 2, cw = (W - 24) / cols, nh = small ? 0 : 17, last = Math.floor((worn.length - 1) / cols);
+  const ride = press(...B, "Show the drive", "drive", [RoundedRectangle({ radius: 20, width: B[2], height: B[3], fill: { linear: ["#343A47", "#1F242E"], from: "top", to: "bottom" } }), RoundedRectangle({ radius: 20, width: B[2], height: B[3], stroke: "#FFFFFF2E", lineWidth: .8 }), photo("car", mid ? 40 : small ? 50 : 66, 28, mid ? 64 : small ? 82 : 104, 42, 5),
+    ctx.largeText ? null : tall ? [T("Drive", 134, 9, W - 160, 17, { weight: "bold" }), T(d.road[0], 134, 31, W - 160, 13, { weight: "medium", color: SOFT })] : T("Drive", mid ? 78 : 98, 0, 46, 15, { weight: "bold", height: 58 })], true);
+  const back = (up, low) => [press(8, 8, W - 16, H - 78, "Back", "away", up), d.mine || mid ? press(8, H - (mid ? 60 : 66), mid && !d.mine ? 196 : W - 16, mid ? 52 : 58, "Back", "away", low) : null, d.mine ? null : ride];
+  if (ctx.largeText) return back(Text(worn.map(k => NAME[k]).join(", "), { font: 22, weight: "bold", color: WHITE, lineLimit: small ? 3 : tall ? 9 : 3, minScale: .7, width: W - 32, frameAlign: "leading", offset: { x: 16, y: 14 } }));
+  const cols = mid ? 5 : 4, rows = mid ? 2 : Math.ceil(worn.length / cols), top = small ? 34 : tall ? 46 : 33, room = (small ? 92 : tall ? H - 170 : H - 11) - top, rh = Math.min(room / rows, tall ? 104 : 60), y0 = top + (room - rh * rows) / 2, cw = (W - 24) / cols, nh = small ? 0 : 17, last = Math.floor((worn.length - 1) / cols);
   const spot = i => { const row = Math.floor(i / cols), n = row === last ? worn.length - row * cols : cols; return [12 + cw * (i % cols + .5 + (mid && row ? 0 : (cols - n) / 2)), y0 + rh * row]; };
-  return [T(small ? "Feels like " + d.feel : d.line + ", feels like " + d.feel, small ? 15 : 18, small ? 13 : 14, W - 34, small ? 13 : 17, { id: "head", weight: "bold", transition: "opacity", animation: CALM }),
-    worn.map((k, i) => { const [x, y] = spot(i); return [photo(k, x, y + (rh - nh) / 2, cw - (small ? 4 : 8), rh - nh - (small ? 4 : 6), i), nh ? T(mid && /boots$/.test(k) ? "Boots" : NAME[k], x - cw / 2, y + rh - nh - 1, cw, 13, { id: "n-" + k, weight: "medium", color: SOFT, frameAlign: "center", textAlign: "center", transition: "opacity", animation: land(i) }) : null]; }),
-    tall ? hoursBlock(ctx, d, 18, H - 164, W - 36, 88) : mid && worn.length < 6 ? [T(d.cold, 18, H - 54, 180, 13, { weight: "medium" }), T(d.warm, 18, H - 34, 180, 13, { weight: "medium", color: SOFT })] : null, back];
+  const piece = (k, i) => { const [x, y] = spot(i); return [photo(k, x, y + (rh - nh) / 2, cw - (small ? 4 : 8), rh - nh - (small ? 4 : mid ? 9 : 6), i), nh ? T(mid && /boots$/.test(k) ? "Boots" : NAME[k], x - cw / 2, y + rh - nh - 1, cw, 13, { id: "n-" + k, weight: "medium", color: SOFT, frameAlign: "center", textAlign: "center", transition: "opacity", animation: land(i) }) : null]; }, cutAt = mid ? 5 : 99;
+  return back([T(small ? "Feels like " + d.feel : d.line + ", feels like " + d.feel, small ? 15 : 18, small ? 13 : 14, W - 34, small ? 13 : 17, { id: "head", weight: "bold", transition: "opacity", animation: CALM }),
+    worn.slice(0, cutAt).map(piece), tall ? hoursBlock(ctx, d, 18, H - 164, W - 36, 88) : null],
+    [worn.slice(cutAt).map((k, i) => piece(k, i + cutAt)), mid && worn.length < 6 ? [T(d.cold, 18, H - 54, 180, 13, { weight: "medium" }), T(d.warm, 18, H - 34, 180, 13, { weight: "medium", color: SOFT })] : null]);
 }
 function resting(ctx, W, H) { // before the first forecast: the clothes are there, with no advice yet
   const f = ctx.family; if (f === "small") return photo("parka", W - 42, H - 60, 76, 92);
@@ -205,17 +203,19 @@ function carView(ctx, d, W, H) {
   const f = ctx.family, small = f === "small", tall = H > 250, w = W, h = small ? 100 : Math.min(H, w * 510 / 1092), y = tall ? H * .6 - h * .86 : H - h - (small ? (d.canClear ? 42 : 34) : 0), x = 0;
   const k = h / 510, left = (w - h * 1092 / 510) / 2;
   const pic = Canvas({ key: d.pic + w + "x" + h, id: d.pic, label: d.pic === "car-snow" ? "Your car under snow" : d.pic === "car-lights" ? "Your car with its lights on" : "Your car", width: w, height: h, offset: { x, y }, transition: "opacity", animation: CALM }, c => car(c, left, k, d.pic));
-  const self = d.lead && !d.face, a = d.road[0], b = self ? d.two : d.road[1], wide = W - 36 - (d.canClear && !small ? 98 : d.mine ? 0 : 30), x_ = d.mine || d.canClear ? null : Icon("x", { font: 15, weight: "bold", color: SOFT, width: 20, height: 20, offset: { x: W - (small ? 32 : 36), y: 13 }, label: "Back to the outfit", transition: "scale", animation: QUICK }), clear = (cx, cy, cw) => (d.canClear ? [Capsule({ width: cw, height: 34, offset: { x: cx, y: cy }, fill: { linear: ["#FFFFFF40", "#FFFFFF24"], from: "top", to: "bottom" } }), T("Clear snow", cx, cy, cw, 13, { weight: "semibold", height: 34, frameAlign: "center" }), Button({ action: "clear", label: "Clear snow", offset: { x: cx, y: cy - (small ? 7 : 5) } }, Rectangle({ fill: "clear", width: cw, height: 44 }))] : null);
-  if (small) return [pic, x_, Text(a, { font: 15, weight: "bold", color: WHITE, lineLimit: 2, width: W - (x_ ? 54 : 30), frameAlign: "leading", offset: { x: 15, y: 13 } }), d.canClear ? clear(12, H - 45, W - 24) : T(self ? NAME[d.big] + ", feels " + d.feel : d.temp + ", feels like " + d.feel, 15, H - 30, W - 30, 13, { weight: "medium", color: SOFT })];
-  return [pic, x_, T(a, 18, 14, wide, 17, { weight: "bold" }), T(b, 18, 37, W - 36, 13, { weight: "medium", color: SOFT }), clear(W - 106, 15, 92),
-    tall ? [T(d.temp, 18, H - 118, 110, 44, { weight: "light" }), T("Feels like " + d.feel, W - 170, H - 92, 152, 13, { weight: "medium", color: SOFT, ...right }), dayLine(d, 18, H - 56, W - 36)] : null];
+  const self = d.lead && !d.face, a = d.road[0], b = self ? d.two : d.road[1], wide = W - 36 - (d.canClear && !small ? 98 : d.mine ? 0 : 30), x_ = d.mine || d.canClear ? null : Icon("x", { font: 15, weight: "bold", color: SOFT, width: 20, height: 20, offset: { x: W - (small ? 32 : 36), y: 13 }, label: "Back to the outfit", transition: "scale", animation: QUICK }), clear = (cx, cy, cw, ch) => (d.canClear ? press(cx, cy, cw, ch + 4, "Clear snow", "clear", [Capsule({ width: cw, height: ch, offset: { x: 0, y: 2 }, fill: { linear: ["#FFFFFF52", "#FFFFFF30"], from: "top", to: "bottom" } }), T("Clear snow", 0, 2, cw, small ? 15 : 13, { weight: "semibold", height: ch, frameAlign: "center" })], true) : null);
+  const go = d.mine ? "details" : "away", say = go === "away" ? "Back to the outfit" : SHOW, at = (x, y, w, h, kids) => press(x, y, w, h, say, go, kids);
+  const head = small ? [x_, Text(a, { font: 15, weight: "bold", color: WHITE, lineLimit: 2, width: W - (x_ ? 54 : 30), frameAlign: "leading", offset: { x: 15, y: 13 } })] : [x_, T(a, 18, 14, wide, 17, { weight: "bold" }), T(b, 18, 37, wide, 13, { weight: "medium", color: SOFT })];
+  const foot = small ? T(self ? NAME[d.big] + ", feels " + d.feel : d.temp + ", feels like " + d.feel, 15, H - 30, W - 30, 13, { weight: "medium", color: SOFT }) : tall ? [T(d.temp, 18, H - 118, 110, 44, { weight: "light" }), T("Feels like " + d.feel, W - 170, H - 92, 152, 13, { weight: "medium", color: SOFT, ...right }), dayLine(d, 18, H - 56, W - 36)] : null;
+  return [pic, falling(d, W, tall ? H - 130 : H - 60, ctx.state.tick || 0, 0, tall ? 70 : 50), !d.canClear ? at(8, 8, W - 16, H - 16, [head, foot]) : small ? [at(8, 8, W - 16, H - 70, head), clear(10, H - 58, W - 20, 44)] : [at(8, 8, W - 124, 50, head), at(8, 62, W - 16, H - 70, foot), clear(W - 112, 8, 102, 44)]];
 }
 // At the largest text sizes: the same facts in large letters, with no small pieces.
 function largeView(ctx, d, W, H) {
   const f = ctx.family, o = { weight: "bold", minScale: .7 }, words = d.car ? [d.road[0], "Feels " + d.feel] : [d.two, "Feels " + d.feel];
-  if (f === "small") return [T(d.temp, 15, 14, W - 30, 34, { weight: "medium" }), T(d.car ? d.road[0] : NAME[d.big], 15, 58, W - 30, 22, o), d.car ? null : bar(ctx, d, 8, H - 56, W - 16, 48, true)];
+  const go = (h, kids) => press(8, 8, W - 16, d.car ? H - 16 : h, d.car && !d.mine ? "Back" : SHOW, d.car && !d.mine ? "away" : "details", kids);
+  if (f === "small") return [go(H - 74, [T(d.temp, 15, 12, W - 30, 34, { weight: "medium" }), T(d.car ? d.road[0] : NAME[d.big], 15, 56, W - 30, 22, o)]), d.car ? null : bar(ctx, d, 8, H - 62, W - 16, 54, true)];
   const tall = H > 250;
-  return [T(words[0], 18, 14, W - 36, 24, o), T(words[1], 18, 48, W - 36, 24, { weight: "medium", minScale: .7 }), tall ? [T(d.car ? d.road[1] : d.line, 18, 82, W - 36, 24, { weight: "medium", minScale: .6 }), d.car ? null : photo(d.big, W / 2, 112 + (H - 190) / 2, W * .6, H - 200)] : null, d.car ? null : bar(ctx, d, 10, H - 61, W - 20, 52, true)];
+  return [go(H - 74, [T(words[0], 18, 14, W - 36, 24, o), T(words[1], 18, 48, W - 36, 24, { weight: "medium", minScale: .7 }), tall ? [T(d.car ? d.road[1] : d.line, 18, 82, W - 36, 24, { weight: "medium", minScale: .6 }), d.car ? null : photo(d.big, W / 2, 112 + (H - 190) / 2, W * .6, H - 200)] : null]), d.car ? null : bar(ctx, d, 8, H - 62, W - 16, 54, true)];
 }
 
 //@@PHOTOS
@@ -234,7 +234,7 @@ widget = {
     option: { title: "Show", type: "list", choices: ["Outfit for driving", "Outfit for walking", "My car"], default: "Outfit for driving" },
   },
   perSettings: ["place", "missing", "t0", "off", "t", "f", "b", "c", "uv", "p", "sun", "at"],
-  initialState: { tune: 0, face: "", drives: [], quiet: 0, hit: [0, 0], way: 1, touched: 0, coat: 0, msg: 0, tick: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
+  initialState: { tune: 0, face: "", drives: [], quiet: 0, hit: [0, 0], way: 1, touched: 0, noted: 0, coat: 0, msg: 0, tick: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
   refreshMinutes: 30,
   async load(ctx) {
     const s = ctx.state, typed = String(settingsOf(ctx).location || "").trim(); let lat, lon, place = "";
@@ -252,14 +252,14 @@ widget = {
     Object.assign(s, { t0: h.time[0], off: j.utc_offset_seconds || 0, place, missing: false, t: h.temperature_2m.map(t => one(t ?? 0)), f: feel.map(x => one(x[0])), b: feel.map(x => x[1]), c: h.time.map((_, i) => v("weather_code", i, 0)), uv: h.time.map((_, i) => Math.round(v("uv_index", i, 0))), p: h.time.map((_, i) => v("precipitation_probability", i, 100)), sun: (j.daily?.sunrise ?? []).map((r, i) => [r, j.daily.sunset[i]]), at: ctx.now });
   },
   render(ctx) {
-    const d = facts(ctx), W = ctx.width, H = ctx.height, m = ctx.state.msg; if (m && !d.none) d.msg = m > 0 ? ["Warmest", "outfit"] : d.lo <= -10 ? ["Keep it", "all on"] : ["Lightest", "outfit"];
+    const d = facts(ctx), W = ctx.width, H = ctx.height, m = ctx.state.msg; d.fresh = ctx.now - (ctx.state.noted || 0) < 6e3; if (m && d.fresh && !d.none) d.msg = m > 0 ? "Warmest" : d.lo <= -10 ? "Keep it on" : "Lightest";
     const key = JSON.stringify([d.part, d.hue, d.falling, d.car, ctx.family, W, H]);
     return ZStack({ align: "topLeading", fullBleed: true, containerBackground: GROUND, color: WHITE },
       Canvas({ key, label: "Light for the time of day" }, (c, w, h) => scene(c, w, h, d)),
       d.none ? [T(d.title, 18, 16, W - 36, ctx.largeText ? 24 : 17, { weight: "bold" }), T(ctx.state.missing ? "Check the spelling" : "No forecast yet", 18, ctx.largeText ? 50 : 40, W - 36, ctx.largeText ? 22 : 13, { weight: "medium", color: SOFT }), ctx.largeText ? null : resting(ctx, W, H)]
-        : d.face === "all" ? details(ctx, d, W, H) : ctx.largeText ? [largeView(ctx, d, W, H), more(d, W, H)] : [more(d, W, H), d.car ? carView(ctx, d, W, H) : outfitView(ctx, d, W, H), H > 250 ? falling(d, W, H - 200, ctx.state.tick || 0, 0, 84) : falling(d, W * (W > 200 ? .42 : .4), H - (d.car ? 80 : 74), ctx.state.tick || 0, W * (W > 200 ? .57 : .58), d.car ? 56 : 8)]);
+        : d.face === "all" ? details(ctx, d, W, H) : ctx.largeText ? largeView(ctx, d, W, H) : d.car ? carView(ctx, d, W, H) : [H > 250 ? falling(d, W, H - 200, ctx.state.tick || 0, 0, 84) : falling(d, W * (W > 200 ? .42 : .4), H - 74, ctx.state.tick || 0, W * (W > 200 ? .57 : .58), 8), outfitView(ctx, d, W, H)]);
   },
-  timeline(ctx) { const h = Math.floor(ctx.now / 36e5); return (ctx.state.face ? [1] : ctx.now - (ctx.state.touched || 0) < 6e4 ? [1, 2, 3] : [1, 2, 3, 4, 5]) /* right after a tap only the next hours are made ready, so the answer comes sooner; the next load makes the rest */.map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "" } })); },
+  timeline(ctx) { const h = Math.floor(ctx.now / 36e5), back = ctx.now - (ctx.state.noted || 0) < 6e3 ? [{ at: ctx.now + 7e3, state: { msg: 0 } }] : []; return back.concat((ctx.state.face ? [1] : ctx.now - (ctx.state.touched || 0) < 6e4 ? [1, 2, 3] : [1, 2, 3, 4, 5]) /* right after a tap only the next hours are made ready, so the answer comes sooner; the next load makes the rest */.map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "" } }))); },
   actions: {
     async details(ctx) { const s = ctx.state, d = facts(ctx); s.msg = 0; s.touched = ctx.now; if (d.car && !d.mine && !d.face) s.quiet = d.today; s.face = d.face === "all" || (d.car && !d.mine) ? "" : "all"; },
     async away(ctx) { await widget.actions.details(ctx); },
@@ -279,7 +279,7 @@ widget = {
     inline: ctx => { const d = facts(ctx); return Text(d.none ? d.title : d.eve ? "Tomorrow: " + low(d.big) : NAME[d.big] + ", feels " + d.feel); },
   },
 };
-function step(ctx, by) { const d = facts(ctx), s = ctx.state, [a, b] = s.hit ?? [0, 0]; s.hit = by > 0 ? [a + 1, b] : [a, b + 1]; s.way = by; s.touched = ctx.now; s.tick = (s.tick || 0) + 1; if (d.none) return; if (by > 0 ? d.next.up : d.next.down) { const was = d.coat; s.tune = d.n + by; s.msg = 0; const now = facts(ctx); if (now.did && isCoat(now.did[0]) && now.coat !== was) s.coat = 0; } else s.msg = by; }
+function step(ctx, by) { const d = facts(ctx), s = ctx.state, [a, b] = s.hit ?? [0, 0]; s.hit = by > 0 ? [a + 1, b] : [a, b + 1]; s.way = by; s.touched = s.noted = ctx.now; s.tick = (s.tick || 0) + 1; if (d.none) return; if (by > 0 ? d.next.up : d.next.down) { const was = d.coat; s.tune = d.n + by; s.msg = 0; const now = facts(ctx); if (now.did && isCoat(now.did[0]) && now.coat !== was) s.coat = 0; } else s.msg = by; }
 
 // ---- one-color icons for the Lock Screen: each is cut from its photo by tools/glyphs.py. Two letters are one point on a grid of 90.
 //@@CUTS

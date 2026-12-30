@@ -33,9 +33,12 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 
 - **One hero.** The coat is the largest thing in every size, because it is the biggest decision.
 - **No calendar, no setup.** The first idea was to read a calendar to know when to show the car. It needed an account, a daily task and more settings. Instead, the car is the last piece of the outfit, and the widget remembers on the phone when it gets opened.
-- **Large tap areas.** Each half of the control takes the tap, so it works with cold hands and gloves.
+- **Real buttons, not invisible ones.** The first version laid clear tap areas around the artwork, so a tap had no visible answer. Now the clothes and labels sit inside the buttons, and iOS dims them at once. "Too cold" and "Too warm" are two separate buttons, big enough for gloves.
 - **One set of icons.** iOS shows Lock Screen widgets in one colour, so `tools/glyphs.py` turns each clothing photo into a clean silhouette with its seams, zips and pockets.
-- **Motion that answers the tap.** The dial you tap bounces, the bar takes on its colour, the new piece springs in and the words move up for warmer, down for lighter. Nothing else moves.
+- **Motion that answers the tap.** The button you tap takes on its colour, its icon bounces, the new piece springs in and the text says what changed for a few seconds.
+
+![After a tap on Too cold](screenshots/tapped.png)
+
 - **Each size is its own layout.** Larger sizes add information instead of scaling up the small one.
 - **It never waits for a picture.** The photos are packed inside the widget, so the clothes show without a download. If there is no forecast yet, it says so.
 
