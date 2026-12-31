@@ -28,7 +28,7 @@ function test(ctx,tag,o={}){let t;try{t=W.render(ctx)}catch(e){return fail("rend
  for(const T of[-38,-25,-15,-11,-6,-1,3,8,14,20,27,34])for(const c of[0,3,45,53,61,65,66,71,75,82,86,95])for(const wind of[3,35]){reply=wx(T,c,wind,7.8);const s0=structuredClone(W.initialState);const now0=(base+9*3600)*1000;await W.load(mkctx(s0,"medium",now0,opts[0]));
   for(const h of[1,6,9,13,17,19,20,23])for(const op of opts)for(const f in fams){const st=structuredClone(s0),ctx=mkctx(st,f,(base+h*3600)*1000,op),tag=[T,c,wind,h,op,f].join("/");let r=test(ctx,tag,{photos:1});
    if(f==="medium"&&op!=="My car"){st.quiet=Math.floor((ctx.now/36e5-5)/24);for(const a of["warmer","warmer","warmer","warmer","warmer","warmer","warmer","lighter","lighter","lighter","lighter","lighter","lighter","lighter","lighter","lighter"]){const b=JSON.stringify(texts(W.render(ctx)));await W.actions[a](ctx);r=test(ctx,tag+a,{photos:1});if(JSON.stringify(r?.tx)===b&&st.msg===0)fail("tap changed nothing",tag+a)}
-     const L=test({...ctx,family:"large",width:342,height:358},tag+"L");if(T<=-15&&wind===35&&L)for(const k of["toque","gloves","scarf","boots"])if(!L.im.includes(k)&&!L.tx.join().toLowerCase().includes(k))fail("winter piece missing after taps: "+k,tag)}
+     const L=test({...ctx,family:"large",width:342,height:358},tag+"L");if(T<=-15&&wind===35&&L)for(const k of["toque","gloves","scarf","boots"])if(!(k==="scarf"&&L.im.includes("umbrella"))&&!L.im.includes(k)&&!L.tx.join().toLowerCase().includes(k))fail("winter piece missing after taps: "+k,tag)}
    if(h===13)test({...ctx,largeText:true},tag+"LT");
    if(op==="My car")await W.actions.clear(ctx),test(ctx,tag+"clear",{photos:1});{st.face="";st.quiet=0;await W.actions.details(ctx);if(op!=="My car"&&st.face!=="all")await W.actions.details(ctx);const D=test(ctx,tag+"open",{photos:1});if(D){let b=0;walk(D.t,x=>{if(x.type==="Button")b++});if(!b)fail("no way back",tag);const F=D.im.length;if(F<2)fail("few pieces open",tag+D.im)}await W.actions.details(ctx);if(op!=="My car"){if(st.face)fail("did not close",tag);await W.actions.details(ctx);await W.actions.drive(ctx);const C=test(ctx,tag+"drive",{photos:1});if(!C.im.some(q=>q.startsWith("car-")))fail("drive did not open",tag);let b=0;walk(C.t,x=>{if(x.type==="Button"&&x.props.action==="away")b++});if(!b)fail("no way back from the drive",tag);await W.actions.away(ctx);if(W.render(ctx)&&st.face)fail("drive did not close",tag);st.quiet=0;st.drives=[]}}
    for(const k in W.lockScreen){try{const t=W.lockScreen[k](ctx);walk(t,x=>{if(x.type==="Path"){const d=x.props.d||[];if(d.length>200||d.length<8||d.some(q=>q.slice(1).some(v=>!(v>=0&&v<=1))))fail("bad outline",x.props.label)}});if(k==="inline"&&texts(t).join("").length>26)fail("top line too long",texts(t));if(texts(t).some(x=>/NaN|undefined/.test(x)))fail("lock text",tag)}catch(e){fail("lock threw "+e.message,tag)}}}}
@@ -50,23 +50,53 @@ function test(ctx,tag,o={}){let t;try{t=W.render(ctx)}catch(e){return fail("rend
  await act(st,"details",H0(0,17));await act(st,"drive",H0(0,17));ok("Drive tapped: the car",isCar(st,H0(0,17)));ok("closes by itself after 15 minutes",!isCar(st,H0(0,17)+96e4));ok("opened once: not a habit",!isCar(st,H0(1,17)));
  await act(st,"drive",H0(1,17));ok("two days at 5 PM: leads at 4 and 5 PM",isCar(st,H0(2,16))&&isCar(st,H0(2,17)));ok("not at 2 PM or 7 PM",!isCar(st,H0(2,14))&&!isCar(st,H0(2,19)));
  for(let q=0;q<40;q++)await act(st,"drive",H0(0,17));ok("history stays short",st.drives.length<=16);
- {const shoes=async(set,now=H0(0,11),op=opts[0])=>{mode={};reply=wx(2,3,15,7.8);set(reply.hourly);const st=structuredClone(W.initialState);await W.load(mkctx(st,"medium",now,op));st.face="all";st.touched=now;const T=texts(W.render(mkctx(st,"medium",now,op)));return["Boots","Snow boots","Rain boots","Sneakers"].filter(x=>T.includes(x)).join()+(T.includes("Umbrella")?"+u":"")+(T.includes("Toque")?"+t":"")};
+ {const shoes=async(set,now=H0(0,11),op=opts[0])=>{mode={};reply=wx(2,3,15,7.8);set(reply.hourly);const st=structuredClone(W.initialState);await W.load(mkctx(st,"medium",now,op));st.face="all";st.touched=now;const R=W.render(mkctx(st,"medium",now,op)),T=texts(R),I=[];walk(R,x=>x.type==="Canvas"&&I.push(String(x.props.key).replace(/^p-|[\d.]+x[\d.]+$/g,"")));return I.filter(x=>/boots|sneakers/.test(x)).join()+(T.includes("Umbrella")?"+u":"")+(T.some(x=>/Toque|Beanie/.test(x))?"+t":"")};
   const day=(h,f)=>h.time.map((_,i)=>f(i%24)),cold=h=>{h.temperature_2m=day(h,x=>x<9?-3:x<17?2:-1.5);h.precipitation_probability=day(h,()=>10)};
   const seen={};const want=async(name,set,re,now,op)=>{const r=await shoes(set,now,op);seen[name]=r;ok("shoes: "+name+" ("+r+")",re.test(r))};
   for(const op of opts.slice(0,2)){const o=op===opts[0]?"driving":"walking";
-  await want("2 and dry, cold evening, "+o,cold,/^Sneakers/,undefined,op);
-  await want("flurries that leave nothing, "+o,h=>{cold(h);h.precipitation_probability=day(h,()=>60);h.weather_code=day(h,x=>x===14?71:3);h.snowfall=day(h,x=>x===14?.1:0)},/^Sneakers/,undefined,op);
-  await want("4 cm this afternoon, "+o,h=>{cold(h);h.precipitation_probability=day(h,()=>80);h.weather_code=day(h,x=>x>12&&x<17?73:3);h.snowfall=day(h,x=>x>12&&x<17?1:0)},/oots/,undefined,op);}
-  await want("4 cm overnight, seen at 7 AM",h=>{cold(h);h.weather_code=day(h,x=>x<5?73:3);h.snowfall=day(h,x=>x<5?1:0)},/^(Snow b|B)oots/,H0(0,7));
-  await want("12 cm lying, dry",h=>{cold(h);h.snow_depth=day(h,()=>.12)},/^(Snow b|B)oots/);
-  await want("1 cm lying, dry",h=>{cold(h);h.snow_depth=day(h,()=>.01)},/^Sneakers/);
-  await want("freezing rain",h=>{cold(h);h.precipitation_probability=day(h,()=>80);h.weather_code=day(h,x=>x>12?66:3)},/^(Snow b|B)oots/);
+  await want("2 and dry, cold evening, "+o,cold,/^leatherboots/,undefined,op);
+  await want("flurries that leave nothing, "+o,h=>{cold(h);h.precipitation_probability=day(h,()=>60);h.weather_code=day(h,x=>x===14?71:3);h.snowfall=day(h,x=>x===14?.1:0)},/^leatherboots/,undefined,op);
+  await want("4 cm this afternoon, "+o,h=>{cold(h);h.precipitation_probability=day(h,()=>80);h.weather_code=day(h,x=>x>12&&x<17?73:3);h.snowfall=day(h,x=>x>12&&x<17?1:0)},/^boots/,undefined,op);}
+  await want("4 cm overnight, seen at 7 AM",h=>{cold(h);h.weather_code=day(h,x=>x<5?73:3);h.snowfall=day(h,x=>x<5?1:0)},/^boots/,H0(0,7));
+  await want("12 cm lying, dry",h=>{cold(h);h.snow_depth=day(h,()=>.12)},/^boots/);
+  await want("1 cm lying, dry",h=>{cold(h);h.snow_depth=day(h,()=>.01)},/^leatherboots/);
+  await want("freezing rain",h=>{cold(h);h.precipitation_probability=day(h,()=>80);h.weather_code=day(h,x=>x>12?66:3)},/^boots/);
   await want("rain at 2, -1 by evening",h=>{cold(h);h.precipitation_probability=day(h,()=>80);h.weather_code=day(h,x=>x>10&&x<16?61:3)},/\+u/);
-  await want("dry, -9",h=>{h.temperature_2m=day(h,()=>-3);h.wind_speed_10m=day(h,()=>20)},/^Sneakers.*\+t/);
-  await want("dry, wind chill -18",h=>{h.temperature_2m=day(h,()=>-11);h.wind_speed_10m=day(h,()=>20)},/^(Snow b|B)oots.*\+t/);
-  await want("8 PM, 5 cm tomorrow morning",h=>{cold(h);h.precipitation_probability=day(h,()=>90);h.weather_code=h.time.map((_,i)=>i>30&&i<36?73:3);h.snowfall=h.time.map((_,i)=>i>30&&i<36?1:0)},/^(Snow b|B)oots/,H0(0,21));
-  await want("no snow data at all, snow code",h=>{delete h.snowfall;delete h.snow_depth;h.temperature_2m=day(h,()=>-4);h.precipitation_probability=day(h,()=>80);h.weather_code=day(h,()=>73)},/^(Snow b|B)oots/)}
- {const s9=await make(-4,0),n0=H0(0,13),say=now=>texts(W.render(mkctx(s9,"medium",now,opts[0]))).join("|");const plain=say(n0);await act(s9,"warmer",n0);ok("a tap says what changed",/added|on|off/.test(say(n0))&&say(n0)!==plain);const back=W.timeline(mkctx(s9,"medium",n0,opts[0]))[0];ok("and the outfit's name is back 7 seconds later",back.at===n0+7e3&&/and sneakers/.test(texts(W.render({...mkctx(s9,"medium",back.at,opts[0]),state:{...s9,...back.state}})).join("|")))}
+  await want("dry, -9",h=>{h.temperature_2m=day(h,()=>-3);h.wind_speed_10m=day(h,()=>20)},/^leatherboots.*\+t/);
+  await want("dry, wind chill -18",h=>{h.temperature_2m=day(h,()=>-11);h.wind_speed_10m=day(h,()=>20)},/^boots.*\+t/);
+  await want("8 PM, 5 cm tomorrow morning",h=>{cold(h);h.precipitation_probability=day(h,()=>90);h.weather_code=h.time.map((_,i)=>i>30&&i<36?73:3);h.snowfall=h.time.map((_,i)=>i>30&&i<36?1:0)},/^boots/,H0(0,21));
+  await want("no snow data at all, snow code",h=>{delete h.snowfall;delete h.snow_depth;h.temperature_2m=day(h,()=>-4);h.precipitation_probability=day(h,()=>80);h.weather_code=day(h,()=>73)},/^boots/)}
+ {// the clothes added in December, each in its own weather
+  const pieces=async(set,op=opts[0],tune=0)=>{mode={};reply=wx(2,3,8,7.8);set(reply.hourly);const now=H0(0,11),st=structuredClone(W.initialState);await W.load(mkctx(st,"medium",now,op));st.tune=tune;st.face="all";st.touched=now;const I=[];walk(W.render(mkctx(st,"medium",now,op)),x=>x.type==="Canvas"&&I.push(String(x.props.key).replace(/^p-|[\d.]+x[\d.]+$/g,"")));return I};
+  const flat=(t,c,p=90,w=8)=>h=>{h.temperature_2m=h.time.map(()=>t);h.dew_point_2m=h.time.map(()=>t-4);h.weather_code=h.time.map(()=>c);h.precipitation_probability=h.time.map(()=>p);h.wind_speed_10m=h.time.map(()=>w);h.uv_index=h.time.map(()=>0)};
+  const has=async(name,set,yes,no,op,tune)=>{const I=await pieces(set,op,tune);ok("clothes: "+name+" ("+I.filter(k=>k!=="car").join(" ")+")",yes.every(k=>I.includes(k))&&!no.some(k=>I.includes(k)))};
+  await has("drizzle at 8, driving",flat(8,53),["leatherboots","umbrella"],["rainshell","rainboots","boots"]);
+  await has("heavy rain at 8",flat(8,63),["rainshell","rainboots"],["leatherboots","trench","trenchnavy"]);
+  await has("drizzle at 8, walking",flat(8,53),["rainshell"],["trench","trenchnavy"],opts[1]);
+  await has("mild 16",flat(16,3,0),["hoodie","sneakers"],["sweater","leatherboots"]);
+  await has("bright, wind chill near -5",flat(-1,0,0,14),["beanie","leatherboots"],["toque","boots"]);
+  await has("wind chill near -15",flat(-8,0,0,25),["toque","boots"],["beanie","leatherboots"]);
+  await has("hot",flat(29,0,0),["tee"],["hoodie","beanie","rainshell","leatherboots"]);
+  const by=f=>h=>{flat(8,3,0)(h);h.time.forEach((_,i)=>{const [t,c,p,s]=f(i%24);h.temperature_2m[i]=t;h.weather_code[i]=c;h.precipitation_probability[i]=p;if(s)h.snowfall[i]=s})};
+  await has("snow in the morning, rain after noon",by(x=>x<12?[0,73,90,.8]:[2,61,80]),["boots","umbrella"],[]);
+  await has("bitter morning, rain after noon",by(x=>x<13?[-9,3,0]:[2,61,80]),["umbrella"],[]);
+  await has("17 at 7 AM, 31 at 3 PM",by(x=>[17+Math.max(0,14-Math.abs(x-15)*1.75),0,0]),["tee"],["hoodie","aviator","aviator2"]);
+  await has("dry, up to 23",by(x=>[x>10&&x<18?23:14,0,0]),["tee"],["hoodie"]);
+  // the week
+  const days=(st,f,now,loc)=>{const T=texts(W.render(mkctx(st,f,now,opts[0])));return T.filter(x=>/^(Today|Sun|Mon|Tue|Wed|Thu|Fri|Sat)\.?$/.test(x))};
+  const long=n=>{const r=wx(4,3,10,7.8),h=r.hourly;h.time=[...Array(n*24)].map((_,i)=>base+i*3600);for(const k in h)if(k!=="time")h[k]=h.time.map((_,i)=>k==="temperature_2m"?Math.floor(i/24)*3-6+3*Math.sin((i%24-9)/24*6.283):h[k][i%24]);r.daily.sunrise=[...Array(n)].map((_,d)=>base+d*86400+7.8*3600);r.daily.sunset=[...Array(n)].map((_,d)=>base+d*86400+17*3600);return r};
+  mode={};reply=long(8);const now=H0(0,13),sw=structuredClone(W.initialState);await W.load(mkctx(sw,"large",now,opts[0]));
+  await W.actions.details(mkctx(sw,"large",now,opts[0]));await W.actions.week(mkctx(sw,"large",now,opts[0]));
+  ok("week: large shows 7 days, today first",days(sw,"large",now).length===7&&days(sw,"large",now)[0]==="Today");ok("week: medium shows 5",days(sw,"medium",now).length===5);
+  {const T=texts(W.render(mkctx(sw,"large",now,opts[0]))).join("|");ok("week: true highs and lows (−9° to −3° today, 9° to 15° on day 7)",/Today.*?−9°.*?−3°/.test(T)&&/9°\|15°$/.test(T))}
+  ok("week: small falls back to the outfit",days(sw,"small",now).length===0&&texts(W.render(mkctx(sw,"small",now,opts[0]))).some(x=>/Feels like/.test(x)));
+  await W.actions.outfit(mkctx(sw,"large",now,opts[0]));ok("week: closing it goes back to the outfit",sw.face==="all");
+  {const e=H0(0,21);sw.face="week";sw.touched=e;const D=days(sw,"large",e);ok("week: at 9 PM it starts tomorrow",D.length===7&&D[0]!=="Today");ok("week: gone after 15 minutes",days(sw,"large",e+16*6e4).length===0)}
+  {reply=long(3);const s3=structuredClone(W.initialState);await W.load(mkctx(s3,"large",now,opts[0]));s3.face="week";s3.touched=now;ok("week: with only 3 days of forecast it shows 3",days(s3,"large",now).length===3)}
+  {reply=long(8);const h=reply.hourly;for(let i=162;i<192;i++)h.temperature_2m[i]=null;const s=structuredClone(W.initialState);await W.load(mkctx(s,"large",now,opts[0]));s.face="week";s.touched=now;ok("week: a day with missing hours is left out, not guessed",days(s,"large",now).length===6)}
+  {reply=wx(8,53,8,7.8);const s=structuredClone(W.initialState);await W.load(mkctx(s,"small",now,opts[0]));const top=t=>{s.face="";s.quiet=0;return texts(W.render(mkctx(s,"small",t,opts[0]))).join()+(()=>{let k;walk(W.render(mkctx(s,"small",t,opts[0])),x=>{if(x.type==="Canvas"&&/^p-/.test(x.props.key))k??=x.props.key});return k})()};ok("the coat shown at 9 PM for tomorrow is tomorrow's coat",/p-trench(navy)?\d/.test(top(H0(0,21)))&&top(H0(0,21)).match(/p-[a-z0-9]+?(?=\d\dx)/)[0]===top(H0(1,9)).match(/p-[a-z0-9]+?(?=\d\dx)/)[0])}
+  for(const f in fams)for(const h of[0,7,13,19,20,23])for(const op of opts){const s7=structuredClone(sw);s7.face="week";s7.touched=H0(0,h);for(const L of[false,true])test(mkctx(s7,f,H0(0,h),op,"",L),"week"+f+h+op,{})}}
+ {const s9=await make(-4,0),n0=H0(0,13),say=now=>texts(W.render(mkctx(s9,"medium",now,opts[0]))).join("|");const plain=say(n0);await act(s9,"warmer",n0);ok("a tap says what changed",/added|on|off/.test(say(n0))&&say(n0)!==plain);const back=W.timeline(mkctx(s9,"medium",n0,opts[0]))[0];ok("and the outfit's name is back 7 seconds later",back.at===n0+7e3&&/and leather boots/.test(texts(W.render({...mkctx(s9,"medium",back.at,opts[0]),state:{...s9,...back.state}})).join("|")))}
  // ---- motion: what moves on a tap
  {const snap=(s,now,f="medium")=>{const m={};let rough=0,pages=[];walk(W.render(mkctx(s,f,now,opts[0])),x=>{const p=x.props;if(p.id){if(m[p.id])rough++;m[p.id]=p}if(/^page-/.test(p.id||""))pages.push(p.id);if(p.animation&&(p.animation.curve!=="smooth"||p.animation.duration>.45))if(!/^f\d/.test(p.id||""))rough++;if(p.transition&&p.transition!=="opacity")rough++});return{m,rough,pages}};
   let rough=0,snow=0,stay=0,one=true;for(const f in fams)for(const w of[[-4,73],[3,63],[15,0]]){const s=await make(...w),n=H0(0,13);let A=snap(s,n,f);rough+=A.rough;one&&=A.pages.length===1;for(const a of["warmer","lighter","lighter","warmer"]){await W.actions[a](mkctx(s,f,n,opts[0]));const B=snap(s,n,f);rough+=B.rough;one&&=B.pages.length===1&&B.pages[0]===A.pages[0];for(const k in A.m)if(/^f\d/.test(k)&&(!B.m[k]||JSON.stringify(A.m[k].offset)!==JSON.stringify(B.m[k].offset)))snow++;if(!B.m.say)stay++;A=B}

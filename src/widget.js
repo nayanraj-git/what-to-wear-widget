@@ -1,25 +1,27 @@
 // What to Wear. One light, the person's own photos, one bar. Forecast: Open-Meteo.
 // Width over height of each photo.
-const RATIO = { parka: .631, puffer: .968, overcoat: .756, trench: .587, trenchnavy: .587, aviator: .887, aviator2: .88, sweater: .882, tee: .97, jeans: .397, shorts: 1.056, boots: 1.111, rainboots: 1.25, sneakers: 1.667, umbrella: 1.158, toque: 1.068, gloves: .93, scarf: 1.042, sunglasses: 2.381, cap: 1.31, car: 2.51 };
-const NAME = { parka: "Parka", puffer: "Puffer", overcoat: "Overcoat", trench: "Trench coat", trenchnavy: "Trench coat", aviator: "Aviator", aviator2: "Aviator", sweater: "Sweater", tee: "T-shirt", jeans: "Jeans", shorts: "Shorts", boots: "Snow boots", rainboots: "Rain boots", sneakers: "Sneakers", umbrella: "Umbrella", toque: "Toque", gloves: "Gloves", scarf: "Scarf", sunglasses: "Sunglasses", cap: "Cap", car: "Drive" };
-const COATS = ["parka", "puffer", "overcoat", "trench", "trenchnavy", "aviator", "aviator2"];
-const ORDER = [...COATS, "sweater", "tee", "jeans", "shorts", "boots", "rainboots", "sneakers", "umbrella", "toque", "gloves", "scarf", "sunglasses", "cap"];
-const low = k => (k === "tee" ? "T-shirt" : NAME[k].toLowerCase()), isCoat = k => COATS.includes(k), isInner = k => ["sweater", "tee", "jeans", "shorts"].includes(k), isShoe = k => ["boots", "rainboots", "sneakers"].includes(k);
+const RATIO = { parka: .631, puffer: .968, overcoat: .756, trench: .587, trenchnavy: .587, aviator: .887, aviator2: .88, rainshell: .689, sweater: .882, hoodie: .757, tee: .97, jeans: .397, shorts: 1.056, boots: 1.111, leatherboots: 1.298, rainboots: 1.25, sneakers: 1.667, umbrella: 1.158, toque: 1.068, beanie: 1.088, gloves: .93, scarf: 1.042, sunglasses: 2.381, cap: 1.31, car: 2.51 };
+const NAME = { parka: "Parka", puffer: "Puffer", overcoat: "Overcoat", trench: "Trench coat", trenchnavy: "Trench coat", aviator: "Aviator", aviator2: "Aviator", rainshell: "Rain shell", sweater: "Sweater", hoodie: "Hoodie", tee: "T-shirt", jeans: "Jeans", shorts: "Shorts", boots: "Snow boots", leatherboots: "Leather boots", rainboots: "Rain boots", sneakers: "Sneakers", umbrella: "Umbrella", toque: "Toque", beanie: "Beanie", gloves: "Gloves", scarf: "Scarf", sunglasses: "Sunglasses", cap: "Cap", car: "Drive" };
+const COATS = ["parka", "puffer", "overcoat", "trench", "trenchnavy", "aviator", "aviator2", "rainshell"];
+const ORDER = [...COATS, "sweater", "hoodie", "tee", "jeans", "shorts", "boots", "leatherboots", "rainboots", "sneakers", "umbrella", "toque", "beanie", "gloves", "scarf", "sunglasses", "cap"];
+const low = k => (k === "tee" ? "T-shirt" : NAME[k].toLowerCase()), isCoat = k => COATS.includes(k), isInner = k => ["sweater", "hoodie", "tee", "jeans", "shorts"].includes(k), isShoe = k => /boots|sneakers/.test(k);
 
 // Each kind of day has a ladder of outfits, light to warm. One tap is one rung, and one rung changes one piece.
 // at: the starting rung when driving, when walking. Below a wind chill of -10 no rung drops the toque, gloves or scarf.
-// Shoes are not on the ladder. They follow the ground: snow boots need snow, freezing rain or a wind chill of -10.
+// Shoes are not on the ladder. They follow the ground: snow boots need snow, freezing rain or a wind chill of -10,
+// rain boots need real rain, leather boots are for drizzle, flurries and dry cold.
+// A toque becomes a light beanie above -8. A trench becomes the rain shell in warm or heavy rain, and on foot.
 const LADDER = {
   cold: { at: [0, 0], keep: "jeans toque gloves scarf", r: ["parka sweater", "parka sweater tee"] },
   snow: { at: [1, 1], keep: "jeans toque gloves scarf", r: ["puffer sweater", "parka sweater", "parka sweater tee"] },
   ice: { at: [1, 1], keep: "jeans toque gloves", r: ["puffer tee", "puffer sweater", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf tee"] },
   bright: { at: [1, 3], keep: "jeans toque gloves", r: ["aviator tee", "aviator sweater", "aviator sweater scarf", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf tee"] },
   rain: { at: [1, 1], keep: "jeans umbrella", r: ["trench tee", "trench sweater", "trench sweater scarf", "trench sweater scarf toque", "trench sweater scarf toque gloves"] },
-  warmrain: { at: [1, 1], keep: "umbrella", r: ["tee shorts", "tee jeans", "trench tee jeans", "trench sweater jeans"] },
+  warmrain: { at: [1, 1], keep: "umbrella", r: ["tee shorts", "tee jeans", "trench tee jeans", "trench hoodie jeans"] },
   cool: { at: [1, 2], keep: "jeans", r: ["sweater", "aviator sweater", "overcoat sweater", "overcoat sweater scarf", "overcoat sweater scarf toque", "overcoat sweater scarf toque gloves"] },
   fall: { at: [2, 3], keep: "jeans", r: ["tee", "sweater", "trench sweater", "trench sweater scarf", "overcoat sweater scarf", "overcoat sweater scarf toque", "overcoat sweater scarf toque gloves"] },
-  sun: { at: [2, 3], keep: "", r: ["tee shorts", "tee jeans", "sweater jeans", "aviator sweater jeans", "aviator sweater jeans scarf", "overcoat sweater jeans scarf"] },
-  heat: { at: [0, 0], keep: "", r: ["tee shorts", "tee jeans", "sweater jeans"] },
+  sun: { at: [2, 3], keep: "", r: ["tee shorts", "tee jeans", "hoodie jeans", "aviator hoodie jeans", "aviator sweater jeans", "overcoat sweater jeans scarf"] },
+  heat: { at: [0, 0], keep: "", r: ["tee shorts", "tee jeans", "hoodie jeans"] },
 };
 
 const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
@@ -48,15 +50,15 @@ function facts(ctx) {
   const snowy = cm >= 1, boots = snowy || any("ice") || lo <= -10 || Math.max(...rest.map(x => x.sd)) >= .05;
   // the outfit
   const key = lo <= -20 ? "cold" : lo <= -10 || (snowy && lo <= -6) ? "snow" : snowy || any("ice") || (any("rain") && lo <= 0) ? "ice" : lo <= -2 ? "bright" : any("rain") ? (lo >= 15 ? "warmrain" : "rain") : lo >= 18 && hi >= 25 ? "heat" : lo >= 10 ? "sun" : lo >= 4 && clear ? "fall" : "cool";
-  const L = LADDER[key], at = L.at[drive ? 0 : 1], down = Math.min(3, at), up = Math.min(3, L.r.length - 1 - at), n = Math.max(-down, Math.min(up, s.tune || 0));
+  const rain = c => rest.some(x => wetOf(x) === "rain" && c.includes(x.c)), shell = lo >= 15 || !drive || rain([63, 65, 81, 82, 95, 96, 99]), swap = t => t.replace("toque", lo > -8 ? "beanie" : "toque").replace("trench", shell ? "rainshell" : "trench");
+  const L = { ...LADDER[key], r: LADDER[key].r.map(swap), keep: swap(LADDER[key].keep) }, at = L.at[drive ? 0 : 1] - (key !== "sun" || hi < 21 ? 0 : hi < 26 ? 1 : 2), down = Math.min(3, at), up = Math.min(3, L.r.length - 1 - at), n = Math.max(-down, Math.min(up, s.tune || 0));
   const diff = (a, b) => { const A = L.r[at + a].split(" "), B = L.r[at + b].split(" "), plus = B.filter(k => !A.includes(k)), minus = A.filter(k => !B.includes(k)); return plus.length ? [plus[0], minus.length ? "instead" : "added"] : [minus[0], "off"]; };
-  let worn = (L.r[at + n] + " " + L.keep + " " + (boots ? "boots" : any("rain") && lo < 15 ? "rainboots" : "sneakers")).split(" ").filter(Boolean); if (key === "ice" && any("rain") && !snowy) worn.push("umbrella"); const glare = clear && (uv >= 3 || (lo <= 0 && uv >= 1)); if (glare && !any("rain")) worn.push("sunglasses"); if (uv >= 3 && lo >= 8 && !any("rain")) worn.push("cap");
+  let worn = (L.r[at + n] + " " + L.keep + " " + (boots ? "boots" : lo < 15 && rain([61, 63, 65, 80, 81, 82, 95, 96, 99]) ? "rainboots" : (any("rain") && lo < 15) || any("snow") || lo <= 2 ? "leatherboots" : "sneakers")).split(" ").filter(Boolean); if (any("rain") && !worn.includes("umbrella")) worn.push("umbrella"); const glare = clear && (uv >= 3 || (lo <= 0 && uv >= 1)); if (glare && !any("rain")) worn.push("sunglasses"); if (uv >= 3 && lo >= 8 && !any("rain")) worn.push("cap");
   const base = worn.find(isCoat); let coat = base;
-  if (coat && s.coat) { const eq = lo <= -10 ? ["parka", "puffer"] : key === "ice" ? ["puffer", "parka"] : key === "rain" ? ["trench", "trenchnavy", "overcoat"] : lo <= 0 ? ["puffer", "aviator", "aviator2", "overcoat", "parka"] : ["trench", "trenchnavy", "aviator2", "aviator", "overcoat", "puffer"]; coat = eq[(Math.max(0, eq.indexOf(coat)) + s.coat) % eq.length]; }
-  else if (coat && today % 2) coat = { trench: "trenchnavy", aviator: "aviator2" }[coat] ?? coat; // the other color every second day
+  if (coat && (today + (eve ? 1 : 0)) % 2) coat = { trench: "trenchnavy", aviator: "aviator2" }[coat] ?? coat; // the other color every second day
   worn = worn.map(k => (k === base ? coat : k)).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
   const did = n > 0 ? diff(n - 1, n) : n < 0 ? diff(n + 1, n) : null; if (did && did[0] === base) did[0] = coat;
-  const big = coat ?? (worn.includes("sweater") ? "sweater" : "tee"), shoe = worn.find(isShoe), rank = ["umbrella", "toque", "cap", "gloves", "sunglasses", "scarf", "sweater", "tee", "jeans", "shorts"];
+  const big = coat ?? (["sweater", "hoodie"].find(k => worn.includes(k)) ?? "tee"), shoe = worn.find(isShoe), rank = ["umbrella", "toque", "beanie", "cap", "gloves", "sunglasses", "scarf", "sweater", "hoodie", "tee", "jeans", "shorts"];
   let side = [shoe, ...rank.filter(k => k !== big && worn.includes(k))].slice(0, 4); if (did && did[1] !== "off" && did[0] !== big && !side.includes(did[0])) side[side.length - 1] = did[0];
   // what it is doing now, and until when
   const nowKind = eve ? "" : wetOf({ ...now, h: hour }), word = { ice: "Freezing rain", snow: "Snow", rain: "Rain", fog: "Fog" };
@@ -81,7 +83,8 @@ function facts(ctx) {
   const lead = !mine && !eve && s.quiet !== today && (usual || (hour > 4 && hour < 10 && (icy || (snowy && s.cleared !== today)))), car = face === "car" || (face !== "all" && lead) || mine;
   const dark = part === "night" || part === "evening" || nowKind !== "";
   const old = ctx.now - s.at > 3 * 36e5;
-  return { car, mine, lead, face, drive, eve, hour, part, hue, falling: nowKind, line: old ? "As of " + hourName(ctx, Math.floor((s.at / 36e5 + s.off / 3600) % 24)) : line, two: lo <= -28 ? "Cover all skin" : NAME[big] + " and " + low(worn.includes("umbrella") ? "umbrella" : coat ? shoe : worn.find(k => k === "jeans" || k === "shorts")), big, side, coat, worn, did, n, up, down, next: { up: n < up && diff(n, n + 1), down: n > -down && diff(n, n - 1) }, lo,
+  const kind = ["snow", "ice", "rain", "fog"].find(any);
+  return { sky: kind ? [word[kind], "cloud-" + (kind === "ice" ? "rain" : kind)] : clear ? ["Clear", "sun"] : ["Cloudy", "cloud"], car, mine, lead, face, drive, eve, hour, part, hue, falling: nowKind, line: old ? "As of " + hourName(ctx, Math.floor((s.at / 36e5 + s.off / 3600) % 24)) : line, two: lo <= -28 ? "Cover all skin" : NAME[big] + " and " + low(worn.includes("umbrella") ? "umbrella" : coat ? shoe : worn.find(k => k === "jeans" || k === "shorts")), big, side, coat, worn, did, n, up, down, next: { up: n < up && diff(n, n + 1), down: n > -down && diff(n, n - 1) }, lo,
     temp: show(ctx, now.t), feel: show(ctx, now.f, now.bare), at: (Math.max(7, Math.min(20.9, x)) - 7) / 14, hours: all.map(r => ({ h: r.h, f: r.f })), timed, alert, road, snowy, canClear: !eve && snowy && s.cleared !== today, pic: !eve && snowy && s.cleared !== today ? "car-snow" : dark ? "car-lights" : "car-day",
     cold: "Coldest " + show(ctx, coldest.f, coldest.bare) + " " + when(coldest), warm: "Warmest " + show(ctx, warmest.f, warmest.bare) + " " + when(warmest), range: (now.f - Math.min(...all.map(r => r.f))) / (Math.max(...all.map(r => r.f)) - Math.min(...all.map(r => r.f)) || 1), today };
 }
@@ -91,7 +94,7 @@ const GROUND = "#07090E", HUE = { cold: "#4A66FF", snow: "#86ABEA", ice: "#2FB9C
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (a, b, p) => { const A = rgb(a), B = rgb(b); return "#" + A.map((v, i) => Math.round(v * p + B[i] * (1 - p)).toString(16).padStart(2, "0")).join(""); }, fade = (h, a) => "rgba(" + rgb(h).join(",") + "," + Math.max(0, Math.min(1, a)).toFixed(3) + ")";
 function light(d) {
   const t = d.part, soft = d.falling !== "", h = HUE[d.hue], main = t === "night" ? mix(h, "#2A3A78", .45) : t === "evening" ? mix(h, soft ? "#7A5BD0" : "#D9468C", soft ? .66 : .38) : t === "morning" ? mix(h, "#C08CD8", soft ? .86 : .66) : h;
-  return { main, warm: { morning: "#FFB27A", afternoon: "#FFE9C4", evening: "#FF7A3C", night: "#8FA4D8" }[t], core: { morning: .72, afternoon: .16, evening: .86, night: .2 }[t] * (soft ? .42 : 1), amt: { morning: .56, afternoon: .66, evening: .54, night: .32 }[t], base: mix(h, "#06070B", t === "night" ? .05 : .09) };
+  return { main, warm: { morning: "#FFB27A", afternoon: "#FFE9C4", evening: "#FF7A3C", night: "#8FA4D8" }[t], core: { morning: .72, afternoon: .16, evening: .86, night: .2 }[t] * (soft ? .42 : 1), amt: { morning: .56, afternoon: .66, evening: .54, night: .32 }[t] * (d.face === "week" ? .6 : 1), base: mix(h, "#06070B", t === "night" ? .05 : .09) };
 }
 function glow(c, x, y, rx, ry, color, a, mid) { c.save(); c.translate(x, y); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, fade(color, a)); g.addColorStop(.25, fade(color, a * (mid ? .84 : .74))); g.addColorStop(.5, fade(color, a * (mid ? .5 : .4))); g.addColorStop(.75, fade(color, a * .14)); g.addColorStop(1, fade(color, 0)); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); }
 function scene(c, w, h, d) {
@@ -191,8 +194,10 @@ const press = (x, y, width, height, label, action, kids, own, cut = 20) => { con
 const SHOW = "Show the full outfit";
 function details(ctx, d, W, H) { // the full outfit, and the car as its last piece
   const small = W < 200, tall = H > 250, mid = !small && !tall, all = ORDER.filter(k => d.worn.includes(k)), worn = all.length > 8 ? all.filter(k => k !== "tee") : all, B = mid ? [208, H - 66, W - 216, 58] : [8, H - 66, W - 16, 58];
-  const ride = press(...B, "Show the drive", "drive", [RoundedRectangle({ radius: 20, width: B[2], height: B[3], fill: { linear: ["#343A47", "#1F242E"], from: "top", to: "bottom" } }), RoundedRectangle({ radius: 20, width: B[2], height: B[3], stroke: "#FFFFFF2E", lineWidth: .8 }), photo("car", mid ? 40 : small ? 50 : 66, 28, mid ? 64 : small ? 82 : 104, 42),
-    ctx.largeText ? null : tall ? [T("Drive", 134, 9, W - 160, 17, { weight: "bold" }), T(d.road[0], 134, 31, W - 160, 13, { weight: "medium", color: SOFT })] : T("Drive", mid ? 78 : 98, 0, 46, 15, { weight: "bold", height: 58 })], true);
+  const box = (x, w, label, action, kids) => press(x, B[1], w, 58, label, action, [RoundedRectangle({ radius: 20, width: w, height: 58, fill: { linear: ["#343A47", "#1F242E"], from: "top", to: "bottom" } }), RoundedRectangle({ radius: 20, width: w, height: 58, stroke: "#FFFFFF2E", lineWidth: .8 }), kids], true);
+  const word = (t, x, y, w, o) => (ctx.largeText ? null : T(t, x, y, w, 13, { weight: "semibold", ...o })), mids = { frameAlign: "center", textAlign: "center" }, wide = small ? B[2] : mid ? 60 : 236;
+  const ride = [small ? null : box(B[0], mid ? 60 : 84, "Show the week", "week", [Icon("calendar-dots", { font: 24, color: WHITE, width: mid ? 60 : 84, height: ctx.largeText ? 58 : 30, offset: { x: 0, y: ctx.largeText ? 0 : 7 } }), word("Week", 2, 36, mid ? 56 : 80, mids)]),
+    box(B[0] + B[2] - wide, wide, "Show the drive", "drive", [photo("car", mid ? 30 : small ? 50 : 50, mid ? 22 : 28, mid ? 48 : small ? 82 : 80, 42), mid ? word("Drive", 2, 36, 56, mids) : small ? word("Drive", 98, 0, 46, { font: 15, weight: "bold", height: 58 }) : [word("Drive", 98, 9, 130, { font: 17, weight: "bold" }), word(d.road[0], 98, 31, 130, { weight: "medium", color: SOFT })]])];
   const back = (up, low) => [press(8, 8, W - 16, H - (mid ? 80 : 78), "Back", "away", up), d.mine || mid ? press(8, H - (mid ? 70 : 66), mid && !d.mine ? 196 : W - 16, mid ? 62 : 58, "Back", "away", low) : null, d.mine ? null : ride];
   if (ctx.largeText) return back(Text(worn.map(k => NAME[k]).join(", "), { font: 22, weight: "bold", color: WHITE, lineLimit: small ? 3 : tall ? 9 : 3, minScale: .7, width: W - 32, frameAlign: "leading", offset: { x: 16, y: 14 } }));
   const cols = mid ? 5 : 4, rows = mid ? 2 : Math.ceil(worn.length / cols), top = small ? 34 : tall ? 46 : 33, room = (small ? 92 : tall ? H - 170 : H - 11) - top, rh = Math.min(room / rows, tall ? 104 : 60), y0 = top + (room - rh * rows) / 2, cw = (W - 24) / cols, nh = small ? 0 : 17, last = Math.floor((worn.length - 1) / cols);
@@ -201,6 +206,20 @@ function details(ctx, d, W, H) { // the full outfit, and the car as its last pie
   return back([T(small ? "Feels like " + d.feel : d.line + ", feels like " + d.feel, small ? 15 : 18, small ? 13 : 14, W - 34, small ? 13 : 17, { weight: "bold" }),
     worn.slice(0, cutAt).map(piece), tall ? hoursBlock(ctx, d, 18, H - 164, W - 36, 88) : null],
     [worn.slice(cutAt).map((k, i) => piece(k, i + cutAt)), mid && worn.length < 6 ? [T(d.cold, 18, H - 54, 180, 13, { weight: "medium" }), T(d.warm, 18, H - 34, 180, 13, { weight: "medium", color: SOFT })] : null]);
+}
+function weekView(ctx, d, W, H) { // the days to come, each with its main piece. Each day is worked out like today, from the evening before.
+  const s = ctx.state, tall = H > 250, zero = d.today + (d.eve ? 1 : 0), start = k => (zero + k) * 864e5 - s.off * 1e3;
+  const days = Array.from({ length: tall ? 7 : 5 }, (_, k) => { const f = k ? facts({ ...ctx, now: start(k) - 72e5 }) : d, t = s.t.filter((_, h) => { const x = s.t0 * 1e3 + h * 36e5; return x >= start(k) && x < start(k + 1); });
+    return { f, t, lo: Math.min(...t), hi: Math.max(...t), name: k || d.eve ? new Intl.DateTimeFormat(ctx.locale, { weekday: "short", timeZone: "UTC" }).format((zero + k) * 864e5) : "Today" }; }).filter(x => !x.f.none && x.t.length > 20);
+  const lo = Math.min(...days.map(x => x.lo)), hi = Math.max(...days.map(x => x.hi)), n = days.length, mids = { frameAlign: "center", textAlign: "center" }, cw = (W - 20) / n, rh = Math.min(60, (H - 54) / n), big = ctx.largeText;
+  const icon = (f, x, y, w, h) => Icon(f.sky[1], { font: 18, style: "fill", color: f.sky[1] === "sun" ? "#FFD35C" : f.sky[1] === "cloud-rain" ? "#8CC4FF" : SOFT, width: w, height: h, offset: { x, y }, label: f.sky[0] });
+  return press(8, 8, W - 16, H - 16, "Back to the outfit", "outfit", [
+    T(big ? "" : "The week ahead", 18, 14, W - 70, 17, { weight: "bold" }), Icon("x", { font: 15, weight: "bold", color: SOFT, width: 20, height: 20, offset: { x: W - 36, y: 13 } }),
+    big ? days.slice(0, tall ? 7 : 3).map((x, i) => T(x.name + "  " + show(ctx, x.hi) + "  " + NAME[x.f.big], 18, (tall ? 44 : 14) + i * 42, W - (i ? 36 : 70), 22, { weight: "bold" }))
+      : days.map((x, i) => { const y = 46 + i * rh, X = 10 + i * cw, span = hi - lo || 1; return tall
+        ? [T(x.name, 18, y, 44, 15, { weight: "semibold", height: rh }), icon(x.f, 65, y, 26, rh), photo(x.f.big, 108, y + rh / 2, 36, rh - 7), T(NAME[x.f.big], 132, y, 72, 13, { weight: "medium", color: SOFT, height: rh }), T(show(ctx, x.lo), 204, y, 32, 15, { weight: "medium", color: SOFT, height: rh, ...right }),
+          Capsule({ width: W - 296, height: 4, fill: "#FFFFFF24", offset: { x: 242, y: y + rh / 2 - 2 } }), Capsule({ width: Math.max(6, (x.hi - x.lo) / span * (W - 296)), height: 4, fill: { linear: [heat(x.lo), heat(x.hi)], from: "leading", to: "trailing" }, offset: { x: 242 + (x.lo - lo) / span * (W - 296), y: y + rh / 2 - 2 } }), T(show(ctx, x.hi), W - 48, y, 32, 15, { weight: "semibold", height: rh })]
+        : [T(x.name, X, 38, cw, 13, { weight: "semibold", ...mids }), icon(x.f, X, 56, cw, 20), photo(x.f.big, X + cw / 2, 99, cw - 12, 42), T(show(ctx, x.hi), X, 126, cw / 2 - 1, 13, { weight: "bold", ...right }), T(show(ctx, x.lo), X + cw / 2 + 3, 126, cw / 2 - 4, 13, { color: SOFT })]; })]);
 }
 function resting(ctx, W, H) { // before the first forecast: the clothes are there, with no advice yet
   const f = ctx.family; if (f === "small") return photo("parka", W - 42, H - 60, 76, 92);
@@ -229,7 +248,7 @@ function largeView(ctx, d, W, H) {
 //@@PHOTOS
 async function getJSON(url, name) { const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status + " for " + name + ": " + (await r.text()).slice(0, 200)); return r.json(); }
 async function findCity(typed) {
-  const ask = async q => (await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" + encodeURIComponent(q), "the city lookup")).results?.[0] ?? null;
+  const ask = async q => (await getJSON("https://geocoding-api.open-meteo.com/v1/search?language=en&format=json&name=" + encodeURIComponent(q), "the city lookup")).results?.[0] ?? null;
   const q = typed.trim(), hit = await ask(q), w = q.split(/\s+/); if (hit || q.includes(",") || w.length < 2) return hit;
   return (await Promise.all([1, 2].filter(n => w.length > n).map(n => ask(w.slice(0, -n).join(" ") + ", " + w.slice(-n).join(" "))))).find(Boolean) ?? null;
 }
@@ -242,7 +261,7 @@ widget = {
     option: { title: "Show", type: "list", choices: ["Outfit for driving", "Outfit for walking", "My car"], default: "Outfit for driving" },
   },
   perSettings: ["place", "missing", "t0", "off", "t", "f", "b", "c", "uv", "p", "sun", "at", "sf", "sd"],
-  initialState: { tune: 0, face: "", drives: [], quiet: 0, hit: [0, 0], way: 1, touched: 0, noted: 0, coat: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
+  initialState: { tune: 0, face: "", drives: [], quiet: 0, hit: [0, 0], way: 1, touched: 0, noted: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
   refreshMinutes: 30,
   async load(ctx) {
     const s = ctx.state, typed = String(settingsOf(ctx).location || "").trim(); let lat, lon, place = "";
@@ -253,20 +272,21 @@ widget = {
       let p; try { p = await location.current({ maxAge: 900, place: true }); } catch (e) { if (!s.at) throw e; s.at = 0; s.t = []; s.place = ""; return; }
       lat = p.latitude; lon = p.longitude; place = p.place?.city || p.place?.name || "";
     }
-    const j = await getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(2) + "&longitude=" + lon.toFixed(2) + "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,weather_code,uv_index,precipitation_probability,snowfall,snow_depth&daily=sunrise,sunset&forecast_days=3&timezone=auto&timeformat=unixtime", "the forecast"), h = j.hourly;
+    const j = await getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(2) + "&longitude=" + lon.toFixed(2) + "&hourly=temperature_2m,dew_point_2m,wind_speed_10m,weather_code,uv_index,precipitation_probability,snowfall,snow_depth&daily=sunrise,sunset&forecast_days=8&timezone=auto&timeformat=unixtime", "the forecast"), h = j.hourly;
     if (!Array.isArray(h?.time) || !Array.isArray(h.temperature_2m)) throw new Error("The forecast had no hours");
+    const end = h.temperature_2m.indexOf(null); if (end > 0) h.temperature_2m.length = end; // no guess where the forecast ends
     const v = (key, i, or) => (typeof h[key]?.[i] === "number" ? h[key][i] : or), one = x => Math.round(x * 10) / 10;
     const feel = h.temperature_2m.map((t, i) => feelOf(t ?? 0, v("wind_speed_10m", i, 0), v("dew_point_2m", i, 0)));
     Object.assign(s, { t0: h.time[0], off: j.utc_offset_seconds || 0, place, missing: false, t: h.temperature_2m.map(t => one(t ?? 0)), f: feel.map(x => one(x[0])), b: feel.map(x => x[1]), c: h.time.map((_, i) => v("weather_code", i, 0)), uv: h.time.map((_, i) => Math.round(v("uv_index", i, 0))), p: h.time.map((_, i) => v("precipitation_probability", i, 100)), sf: h.time.map((_, i) => v("snowfall", i, null)), sd: h.time.map((_, i) => v("snow_depth", i, null)), sun: (j.daily?.sunrise ?? []).map((r, i) => [r, j.daily.sunset[i]]), at: ctx.now });
   },
   render(ctx) {
     const d = facts(ctx), W = ctx.width, H = ctx.height, m = ctx.state.msg; d.fresh = ctx.now - (ctx.state.noted || 0) < 6e3; if (m && d.fresh && !d.none) d.msg = m > 0 ? "Warmest" : d.lo <= -10 ? "Keep it on" : "Lightest";
-    const key = JSON.stringify([d.part, d.hue, d.falling, d.car, ctx.family, W, H]);
+    const key = JSON.stringify([d.part, d.hue, d.falling, d.car, d.face === "week", ctx.family, W, H]);
     const page = (id, ...kids) => ZStack({ id: "page-" + id, align: "topLeading", frameAlign: "topLeading", width: W, height: H, transition: "opacity", animation: EASE }, kids);
     return ZStack({ align: "topLeading", fullBleed: true, containerBackground: GROUND, color: WHITE },
       Canvas({ key, id: "light-" + (d.car ? "road" : d.part + d.hue), label: "Light for the time of day", transition: "opacity", animation: EASE }, (c, w, h) => scene(c, w, h, d)),
       d.none ? [T(d.title, 18, 16, W - 36, ctx.largeText ? 24 : 17, { weight: "bold" }), T(ctx.state.missing ? "Check the spelling" : "No forecast yet", 18, ctx.largeText ? 50 : 40, W - 36, ctx.largeText ? 22 : 13, { weight: "medium", color: SOFT }), ctx.largeText ? null : resting(ctx, W, H)]
-        : d.face === "all" ? page("all", details(ctx, d, W, H)) : ctx.largeText ? page(d.car ? "car" : "fit", largeView(ctx, d, W, H)) : d.car ? page("car", carView(ctx, d, W, H)) : page("fit", H > 250 ? falling(d, W, H - 200, d.hour, 0, 84) : falling(d, W * (W > 200 ? .42 : .4), H - 74, d.hour, W * (W > 200 ? .57 : .58), 8), outfitView(ctx, d, W, H)));
+        : d.face === "week" && W > 200 ? page("week", weekView(ctx, d, W, H)) : d.face === "all" || d.face === "week" ? page("all", details(ctx, d, W, H)) : ctx.largeText ? page(d.car ? "car" : "fit", largeView(ctx, d, W, H)) : d.car ? page("car", carView(ctx, d, W, H)) : page("fit", H > 250 ? falling(d, W, H - 200, d.hour, 0, 84) : falling(d, W * (W > 200 ? .42 : .4), H - 74, d.hour, W * (W > 200 ? .57 : .58), 8), outfitView(ctx, d, W, H)));
   },
   // Right after a tap nothing is made ready but the outfit's name, which comes back after 7 seconds: each version more is drawn
   // while the person waits. The next load, within the half hour, makes the hours to come.
@@ -275,6 +295,8 @@ widget = {
   actions: {
     async details(ctx) { const s = ctx.state, d = facts(ctx); s.msg = 0; s.touched = ctx.now; if (d.car && !d.mine && !d.face) s.quiet = d.today; s.face = d.face === "all" || (d.car && !d.mine) ? "" : "all"; },
     async away(ctx) { await widget.actions.details(ctx); },
+    async outfit(ctx) { ctx.state.face = "all"; ctx.state.touched = ctx.now; },
+    async week(ctx) { ctx.state.face = "week"; ctx.state.touched = ctx.now; },
     async drive(ctx) { const s = ctx.state, d = facts(ctx); s.face = "car"; s.touched = ctx.now; if (!d.none) s.drives = [...(s.drives ?? []), [d.today, d.hour]].slice(-16); },
     async warmer(ctx) { step(ctx, 1); },
     async lighter(ctx) { step(ctx, -1); },
@@ -291,11 +313,11 @@ widget = {
     inline: ctx => { const d = facts(ctx); return Text(d.none ? d.title : d.eve ? "Tomorrow: " + low(d.big) : NAME[d.big] + ", feels " + d.feel); },
   },
 };
-function step(ctx, by) { const d = facts(ctx), s = ctx.state, [a, b] = s.hit ?? [0, 0]; s.hit = by > 0 ? [a + 1, b] : [a, b + 1]; s.way = by; s.touched = s.noted = ctx.now; if (d.none) return; if (by > 0 ? d.next.up : d.next.down) { const was = d.coat; s.tune = d.n + by; s.msg = 0; const now = facts(ctx); if (now.did && isCoat(now.did[0]) && now.coat !== was) s.coat = 0; } else s.msg = by; }
+function step(ctx, by) { const d = facts(ctx), s = ctx.state, [a, b] = s.hit ?? [0, 0]; s.hit = by > 0 ? [a + 1, b] : [a, b + 1]; s.way = by; s.touched = s.noted = ctx.now; if (d.none) return; if (by > 0 ? d.next.up : d.next.down) { s.tune = d.n + by; s.msg = 0; } else s.msg = by; }
 
 // ---- one-color icons for the Lock Screen: each is cut from its photo by tools/glyphs.py. Two letters are one point on a grid of 90.
 //@@CUTS
 const spots = [...Array(92).keys()].map(n => String.fromCharCode(n + 35)).filter(c => c !== "\\" && c !== "`"), cuts = {};
 const outline = k => cuts[k] ??= CUTS[k].split(" ").flatMap(r => [...Array.from({ length: r.length / 2 }, (_, i) => [i ? "L" : "M", spots.indexOf(r[i * 2]) / (spots.length - 1), spots.indexOf(r[i * 2 + 1]) / (spots.length - 1)]), ["Z"]]);
-const twin = k => ({ trenchnavy: "trench", aviator2: "aviator" })[k] ?? k;
+const twin = k => ({ trenchnavy: "trench", aviator2: "aviator", rainshell: "parka", hoodie: "sweater", leatherboots: "rainboots", beanie: "toque" })[k] ?? k;
 const glyph = (k, size, o = {}) => Path({ d: outline(twin(k)), width: size, height: size, label: NAME[k], ...o });

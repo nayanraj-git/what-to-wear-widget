@@ -110,7 +110,7 @@ def encode(e,A,w,q,qc,eps=1.1,cs=None):
     B=plane(e,cb,mc,qc,2000,.2); Rr=plane(e,cr,mc,qc,2000,.2)
     return dict(w=w,h=h,W=W,H=H,x0=int(x0),y0=int(y0),polys=polys,Y=R+128,B=B,R=Rr,cs=cs)
 import json
-W={"parka":(100,10),"puffer":(124,16),"overcoat":(104,8),"trench":(92,15),"aviator":(120,17),"aviator2":(116,19),"sweater":(116,19),"tee":(112,12),"jeans":(46,13),"shorts":(66,12),"boots":(80,13),"rainboots":(76,13),"sneakers":(80,14),"umbrella":(76,12),"toque":(74,14),"gloves":(74,15),"scarf":(78,17),"sunglasses":(76,14),"cap":(76,11),"car":(256,14)}
+W={"parka":(100,12),"puffer":(124,19),"overcoat":(104,10),"trench":(92,18),"aviator2":(116,23),"rainshell":(98,13),"sweater":(116,23),"hoodie":(106,21),"tee":(112,14),"jeans":(46,16),"shorts":(66,14),"boots":(80,16),"leatherboots":(80,16),"rainboots":(76,16),"sneakers":(80,17),"umbrella":(76,14),"toque":(74,17),"beanie":(74,8),"gloves":(74,18),"scarf":(78,20),"sunglasses":(76,17),"cap":(76,13),"car":(256,17)}
 def b85(b):
     b=b+b"\0"*(-len(b)%4); o=""
     for i in range(0,len(b),4):
@@ -122,7 +122,9 @@ out={}; meta={}; tot=0
 car=load("car-day"); al=car[...,3]
 # the body of the car without its floor
 for k,(w,q) in W.items():
-    A=load("car-day" if k=="car" else k); e=Enc(); m=encode(e,A,w,q,6,.9); b=e.done(); out[k]=[q,6,b85(b)]; tot+=len(b)
+    A=load("car-day" if k=="car" else k)
+    if k=="beanie": A[...,:3]=np.clip((A[...,:3]-50)*1.5+76,0,255) # charcoal on a near-black widget: lifted, so that the knit shows
+    e=Enc(); m=encode(e,A,w,q,6,.9); b=e.done(); out[k]=[q,6,b85(b)]; tot+=len(b)
     meta[k]=(m["w"],m["h"],m["x0"],m["y0"],int(m["W"]),int(m["H"]))
 # the snow on the car: what the snowy photo has and the clear one has not
 S=load("car-snow"); d=((S[...,3]>200)&((al<128)|(np.abs(S[...,:3]-car[...,:3]).sum(-1)>90))&(S[...,:3].mean(-1)>95)).astype(np.uint8); d[330:]=0

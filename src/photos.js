@@ -30,9 +30,10 @@ function open(k) {
   return opened[k] = { w, h, shapes, Y, U, V };
 }
 const HEX = Array.from({ length: 256 }, (_, n) => (n + 256).toString(16).slice(1));
-// Paints one piece into the box x, y, w, h.
+// Paints one piece into the box x, y, w, h. The navy trench and the dark aviator are the photo of the other color, recolored:
+// g is 0 on the leather and 1 on the pale collar.
 function paint(c, k, x, y, w, h, shadow = true) {
-  const navy = k === "trenchnavy", P = open(navy ? "trench" : k), { Y, U, V } = P, fine = Math.max(w, h) < 62 ? 1.9 : 1.3, nw = Math.min(P.w, Math.ceil(w * fine)), nh = Math.min(P.h, Math.ceil(h * fine)), sx = w / nw, sy = h / nh, line = new Path2D(), byte = v => HEX[v < 0 ? 0 : v > 255 ? 255 : v + .5 | 0];
+  const navy = k === "trenchnavy", dark = k === "aviator", P = open(navy ? "trench" : dark ? "aviator2" : k), { Y, U, V } = P, fine = Math.max(w, h) < 62 ? 1.9 : 1.3, nw = Math.min(P.w, Math.ceil(w * fine)), nh = Math.min(P.h, Math.ceil(h * fine)), sx = w / nw, sy = h / nh, line = new Path2D(), byte = v => HEX[v < 0 ? 0 : v > 255 ? 255 : v + .5 | 0];
   let X = 0, Z = 0; for (const s of P.shapes) for (const [a, b] of s) { X = Math.max(X, a); Z = Math.max(Z, b); }
   for (const s of P.shapes) { s.forEach(([a, b], i) => { const [m, n] = s[(i + 1) % s.length], ax = x + a / X * w, ay = y + b / Z * h, bx = x + m / X * w, by = y + n / Z * h; if (!i) line.moveTo((ax + bx) / 2, (ay + by) / 2); else line.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2); }); const [a, b] = s[0], [m, n] = s[1]; line.quadraticCurveTo(x + a / X * w, y + b / Z * h, x + (a + m) / 2 / X * w, y + (b + n) / 2 / Z * h); line.closePath(); }
   // The colors are stored at a quarter of the size: one row of them is blended for each strip, not one point at a time.
@@ -43,7 +44,7 @@ function paint(c, k, x, y, w, h, shadow = true) {
   c.save(); c.clip(line, "evenodd"); const m = c.getTransform();
   const strips = () => {
     for (let n = 0; n < nh; n++) { const j = Math.floor((n + .5) * P.h / nh), top = y + n * sy - (n ? 0 : 2), tall = sy * 1.6 + (n ? 0 : 2), dots = [], line = j * Y.S; let last = null, held = null; if (!navy) { row(U, j, RU); row(V, j, RV); }
-      for (let i = 0; i < nw; i++) { const f = left[i], z = part_[i], L = Y.out[line + at[i]] + 128, l = navy ? L * .42 - 3 : L, u = navy ? L * .095 + 2 : RU[f] + (RU[f + 1] - RU[f]) * z, v = navy ? L * -.057 : RV[f] + (RV[f + 1] - RV[f]) * z, r = l + v / .713, b = l + u / .564, C = [r, (l - .299 * r - .114 * b) / .587, b];
+      for (let i = 0; i < nw; i++) { const f = left[i], z = part_[i], L = Y.out[line + at[i]] + 128, g = dark ? Math.max(0, Math.min(1, (L - 125) / 35)) : 1, l = navy ? L * .42 - 3 : L * (.64 + .36 * g), u = navy ? L * .095 + 2 : (RU[f] + (RU[f + 1] - RU[f]) * z) * g - 4 * (1 - g), v = navy ? L * -.057 : (RV[f] + (RV[f + 1] - RV[f]) * z) * g + 5.5 * (1 - g), r = l + v / .713, b = l + u / .564, C = [r, (l - .299 * r - .114 * b) / .587, b];
         // a point between two others is left out where the straight line says the same
         if (last && held && i < nw - 1) { const q = (held.i - last.i) / (i - last.i); if (held.i - last.i < 6 && Math.abs(last.C[0] + (C[0] - last.C[0]) * q - held.C[0]) < 2.2 && Math.abs(last.C[1] + (C[1] - last.C[1]) * q - held.C[1]) < 2.2 && Math.abs(last.C[2] + (C[2] - last.C[2]) * q - held.C[2]) < 2.2) { held = { i, C }; continue; } }
         if (held) { dots.push(held); last = held; } held = { i, C }; }
