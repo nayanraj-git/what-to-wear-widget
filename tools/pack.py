@@ -110,7 +110,7 @@ def encode(e,A,w,q,qc,eps=1.1,cs=None):
     B=plane(e,cb,mc,qc,2000,.2); Rr=plane(e,cr,mc,qc,2000,.2)
     return dict(w=w,h=h,W=W,H=H,x0=int(x0),y0=int(y0),polys=polys,Y=R+128,B=B,R=Rr,cs=cs)
 import json
-W={"parka":(100,14),"puffer":(124,22),"overcoat":(104,12),"trench":(92,21),"aviator2":(116,23),"rainshell":(98,15),"sweater":(116,26),"hoodie":(106,24),"baselayer":(96,17),"tee":(112,16),"jeans":(46,18),"shorts":(66,16),"boots":(80,18),"leatherboots":(80,18),"rainboots":(76,18),"sneakers":(80,20),"umbrella":(76,16),"toque":(74,20),"beanie":(74,8),"gloves":(74,21),"scarf":(78,23),"sunglasses":(76,20),"cap":(76,15),"car":(256,17)}
+W={"parka":(100,14),"puffer":(124,22),"overcoat":(104,12),"trench":(92,21),"aviator2":(116,23),"rainshell":(98,15),"sweater":(116,27),"hoodie":(106,25),"baselayer":(96,19),"tee":(112,16),"jeans":(46,19),"shorts":(66,16),"boots":(80,19),"leatherboots":(80,19),"rainboots":(76,19),"sneakers":(80,20),"umbrella":(76,16),"toque":(74,20),"beanie":(74,8),"gloves":(74,21),"scarf":(78,23),"sunglasses":(76,20),"cap":(76,15),"car":(256,17)}
 def b85(b):
     b=b+b"\0"*(-len(b)%4); o=""
     for i in range(0,len(b),4):

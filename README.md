@@ -15,7 +15,7 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **Adjusts with a tap.** "Too cold" or "Too warm" changes one piece at a time. In severe cold it never drops the toque, gloves, scarf or boots.
 - **Opens in place.** A tap on the widget turns it to the full outfit, with every piece named. Another tap turns it back.
 - **Knows when to layer.** At a wind chill of −20 (−15 on foot) a thermal base layer joins the outfit by itself.
-- **Shows the week.** The Week button, on the main screen in medium and in the full outfit, opens the days ahead: weather, high, low and the main piece for each day. Medium shows 5 days and large shows 7.
+- **Shows the week.** The Week button, on the main screen in medium and in the full outfit, opens the days ahead: weather, chance of rain or snow, high, low and the main piece for each day. Medium shows 5 days and large shows 7.
 - **Looks ahead.** It shows the coldest and warmest points of the day, and tomorrow's outfit in the evening.
 - **Follows the sky.** The background light changes with the time of day and with rain, snow or fog.
 - **Knows when you drive.** The car comes forward by itself on snowy or icy mornings and at the hours you usually open it. It names the outfit too, and stays away for the day once tapped away.
@@ -49,7 +49,7 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **Shoes follow the ground, not the thermometer.** On a real 1 °C day it suggested snow boots, because a dry, cold evening was enough to trigger them. Boots now need about 1 cm of new snow, 5 cm lying, freezing rain or a wind chill of −10. That same day is now one of the tests, and gets leather boots.
 - **Room for more, without more room.** Five new pieces and the week had to fit in the last 272 bytes. Tighter packing, a tidier build and one photo that paints both aviator colours made the space.
 - **Speed before effects.** On a real iPhone the first smooth version felt slow. Each tap was drawing future hours nobody would see, and every small piece had its own blur and shadow. Cutting that made a tap about 2 to 7 times lighter, and the motion itself now takes about a fifth of a second.
-- **Measure the cold start.** The first speed test kept the photos unpacked between taps, which a phone may not do. Measured from a fresh start, opening the full outfit cost 106 ms. A faster unpacker, half-size photos for small pieces and lighter painting brought it to 43 ms. The test now starts cold every time.
+- **Measure the cold start.** The first speed test kept the photos unpacked between taps, which a phone may not do. Measured from a fresh start, opening the full outfit cost 106 ms. A faster unpacker, half-size photos for small pieces and lighter painting brought it to 41 ms. The week went from 37 ms to 11 ms, mostly by no longer asking the system for the names of the days. The test now starts cold every time.
 
 ![After a tap on Too cold](screenshots/tapped.png)
 

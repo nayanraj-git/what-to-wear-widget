@@ -38,23 +38,23 @@ const HEX = Array.from({ length: 256 }, (_, n) => (n + 256).toString(16).slice(1
 // Paints one piece into the box x, y, w, h. The navy trench and the dark aviator are the photo of the other color, recolored:
 // g is 0 on the leather and 1 on the pale collar.
 function paint(c, k, x, y, w, h, shadow = true) {
-  const navy = k === "trenchnavy", dark = k === "aviator", big = Math.max(w, h), small = big < 62, half = (small && (isCoat(k) || ["sweater", "hoodie", "tee"].includes(k))) || (k === "car" && w < 130), P = open(navy ? "trench" : dark ? "aviator2" : k, half ? 4 : 8), { Y, U, V } = P, fine = small ? 1.7 : 1.25, nw = Math.min(Y.w, Math.ceil(w * fine)), nh = Math.min(Y.h, Math.ceil(h * fine)), sx = w / nw, sy = h / nh, line = new Path2D();
+  const navy = k === "trenchnavy", dark = k === "aviator", big = Math.max(w, h), small = big < 62, half = (small && (isCoat(k) || ["sweater", "hoodie", "tee"].includes(k))) || (k === "car" && w < 130), P = open(navy ? "trench" : dark ? "aviator2" : k, half ? 4 : 8), { Y, U, V } = P, fine = small ? 1.6 : 1.12, nw = Math.min(Y.w, Math.ceil(w * fine)), nh = Math.min(Y.h, Math.ceil(h * fine)), sx = w / nw, sy = h / nh, line = new Path2D();
   let X = 0, Z = 0; for (const s of P.shapes) for (const [a, b] of s) { X = Math.max(X, a); Z = Math.max(Z, b); }
   for (const s of P.shapes) { s.forEach(([a, b], i) => { const [m, n] = s[(i + 1) % s.length], ax = x + a / X * w, ay = y + b / Z * h, bx = x + m / X * w, by = y + n / Z * h; if (!i) line.moveTo((ax + bx) / 2, (ay + by) / 2); else line.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2); }); const [a, b] = s[0], [m, n] = s[1]; line.quadraticCurveTo(x + a / X * w, y + b / Z * h, x + (a + m) / 2 / X * w, y + (b + n) / 2 / Z * h); line.closePath(); }
   // The colors are stored at a quarter of the size: one row of them is blended for each strip, not one point at a time.
   const row = (M, j, to) => { const v = Math.max(0, Math.min(M.h - 1, (j - 1.5) / 4)), b = v | 0, q = v - b, o = b * M.S, p = Math.min(b + 1, M.h - 1) * M.S, m = M.out; for (let i = 0; i < M.w; i++) to[i] = m[o + i] * (1 - q) + m[p + i] * q; to[M.w] = to[M.w - 1]; };
-  const F = () => new Float32Array(nw), RU = new Float32Array(U.w + 1), RV = new Float32Array(V.w + 1), at = new Uint16Array(nw), left = new Uint16Array(nw), part = F(), R = F(), G = F(), B = F(), scale = half ? 2 : 1, dots = new Uint16Array(nw);
+  const F = () => new Float32Array(nw), RU = new Float32Array(U.w + 1), RV = new Float32Array(V.w + 1), at = new Uint16Array(nw), left = new Uint16Array(nw), part = F(), L = F(), scale = half ? 2 : 1, dots = new Uint16Array(nw);
   for (let i = 0; i < nw; i++) { at[i] = (i + .5) * Y.w / nw; const u = Math.max(0, Math.min(U.w - 1, (at[i] * scale - 1.5) / 4)); left[i] = u; part[i] = u - left[i]; }
   if (shadow && !small) { c.save(); c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = big * .07; c.shadowOffsetY = big * .03; c.fillStyle = "#15161a"; c.fill(line, "evenodd"); c.restore(); }
-  c.save(); c.clip(line, "evenodd"); const m = c.getTransform(), hex = v => HEX[v < 0 ? 0 : v > 255 ? 255 : v + .5 | 0], near = (M, a, b, i) => { const v = M[a] + (M[i] - M[a]) * (b - a) / (i - a) - M[b]; return v < 2.6 && v > -2.6; };
+  c.save(); c.clip(line, "evenodd"); const m = c.getTransform(), hex = v => HEX[v < 0 ? 0 : v > 255 ? 255 : v + .5 | 0];
   const strips = () => {
     for (let n = 0; n < nh; n++) { const j = (n + .5) * Y.h / nh | 0, top = y + n * sy - (n ? 0 : 2), tall = sy * 1.6 + (n ? 0 : 2), o = j * Y.S; if (!navy) { row(U, j * scale, RU); row(V, j * scale, RV); }
-      for (let i = 0; i < nw; i++) { let l = Y.out[o + at[i]] + 128, u, v; if (navy) { u = l * .095 + 2; v = l * -.057; l = l * .42 - 3; } else { const f = left[i], z = part[i]; u = RU[f] + (RU[f + 1] - RU[f]) * z; v = RV[f] + (RV[f + 1] - RV[f]) * z; if (dark && l < 160) { const g = l < 125 ? 0 : (l - 125) / 35; l *= .64 + .36 * g; u = u * g - 4 * (1 - g); v = v * g + 5.5 * (1 - g); } }
-        const r = R[i] = l + v / .713, b = B[i] = l + u / .564; G[i] = (l - .299 * r - .114 * b) / .587; }
-      // a point between two others is left out where the straight line says the same
-      let d = 0, last = 0; dots[d++] = 0; for (let i = 2; i < nw; i++) if (i - last > 7 || !near(G, last, i - 1, i) || !near(R, last, i - 1, i) || !near(B, last, i - 1, i)) dots[d++] = last = i - 1; dots[d++] = nw - 1;
+      // Only light decides which points are needed: one between two others goes where the straight line says the same. Color is worked out for the rest.
+      for (let i = 0; i < nw; i++) L[i] = Y.out[o + at[i]];
+      let d = 0, last = 0; dots[d++] = 0; for (let i = 2; i < nw; i++) { const v = L[last] + (L[i] - L[last]) * (i - 1 - last) / (i - last) - L[i - 1]; if (i - last > 7 || v > 2.4 || v < -2.4) dots[d++] = last = i - 1; } dots[d++] = nw - 1;
       // iOS takes few color stops in one gradient, so a long row is painted in parts
-      for (let a = 0; a < d - 1; a += 40) { const e = Math.min(a + 40, d - 1), A = x + (dots[a] + .5) * sx, W = (dots[e] - dots[a]) * sx, g = c.createLinearGradient(A, 0, A + W, 0); for (let q = a; q <= e; q++) { const i = dots[q]; g.addColorStop(Math.min(1, (i - dots[a]) * sx / W), "#" + hex(R[i]) + hex(G[i]) + hex(B[i])); } c.fillStyle = g; const l = a ? A : x - 2; c.fillRect(l, top, (e === d - 1 ? x + w + 2 : A + W + .3) - l, tall); }
+      for (let a = 0; a < d - 1; a += 40) { const e = Math.min(a + 40, d - 1), A = x + (dots[a] + .5) * sx, W = (dots[e] - dots[a]) * sx, g = c.createLinearGradient(A, 0, A + W, 0); for (let q = a; q <= e; q++) { const i = dots[q]; let l = L[i] + 128, u, v; if (navy) { u = l * .095 + 2; v = l * -.057; l = l * .42 - 3; } else { const f = left[i], z = part[i]; u = RU[f] + (RU[f + 1] - RU[f]) * z; v = RV[f] + (RV[f + 1] - RV[f]) * z; if (dark && l < 160) { const g = l < 125 ? 0 : (l - 125) / 35; l *= .64 + .36 * g; u = u * g - 4 * (1 - g); v = v * g + 5.5 * (1 - g); } }
+          const r = l + v / .713, b = l + u / .564; g.addColorStop(Math.min(1, (i - dots[a]) * sx / W), "#" + hex(r) + hex((l - .299 * r - .114 * b) / .587) + hex(b)); } c.fillStyle = g; const l = a ? A : x - 2; c.fillRect(l, top, (e === d - 1 ? x + w + 2 : A + W + .3) - l, tall); }
     }
   };
   // a small piece needs no softening: its strips are finer than the eye
