@@ -39,8 +39,10 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **One hero.** The coat is the largest thing in every size, because it is the biggest decision.
 - **No calendar, no setup.** The first idea was to read a calendar to know when to show the car. It needed an account, a daily task and more settings. Instead, the car is the last piece of the outfit, and the widget remembers on the phone when it gets opened.
 - **Real buttons, not invisible ones.** The first version laid clear tap areas around the artwork, so a tap had no visible answer. Now the clothes and labels sit inside the buttons, and iOS dims them at once. "Too cold" and "Too warm" are two separate buttons, big enough for gloves. On a real iPhone the press highlight then showed as a square, so every button is now cut to a round shape that follows the widget's own corners.
+- **One material for every button.** Clear glass with the light on its upper edge, and full colour while an adjustment is on.
+- **Spacing is tested, not guessed.** Words crowded the buttons in the small size. `tests/spacing.cjs` now measures the gaps between words, photos and buttons in 11,520 views.
 - **One set of icons.** iOS shows Lock Screen widgets in one colour, so `tools/glyphs.py` turns each clothing photo into a clean silhouette with its seams, zips and pockets.
-- **One soft motion.** Early versions bounced and popped. Now everything shares one soft spring: a new view fades in as a single page, clothes glide or fade in place, the words roll like numbers, and snow stays still under a tap.
+- **One soft motion.** Early versions bounced and popped. Now everything shares one soft spring: the outfit fades in as a single page, Week and Drive slide in from the right and leave the same way, clothes glide or fade in place, the words roll like numbers, and snow stays still under a tap.
 - **Shoes follow the ground, not the thermometer.** On a real 1 °C day it suggested snow boots, because a dry, cold evening was enough to trigger them. Boots now need about 1 cm of new snow, 5 cm lying, freezing rain or a wind chill of −10. That same day is now one of the tests, and gets leather boots.
 - **Room for more, without more room.** Four new pieces and the week had to fit in the last 272 bytes. Tighter packing, a tidier build and one photo that paints both aviator colours made the space.
 - **Speed before effects.** On a real iPhone the first smooth version felt slow. Each tap was drawing future hours nobody would see, and every small piece had its own blur and shadow. Cutting that made a tap about 2 to 7 times lighter, and the motion itself now takes about a fifth of a second.
@@ -74,6 +76,7 @@ To rebuild: `python3 tools/pack.py`, `python3 tools/glyphs.py`, then `sh tools/b
 
 ```
 node tests/qa.cjs              # everything it shows and does
+node tests/spacing.cjs         # how close words, photos and buttons stand
 node --jitless tests/speed.cjs # what one tap costs, as on a phone
 ```
 
