@@ -76,6 +76,14 @@ function test(ctx,tag,o={}){let t;try{t=W.render(ctx)}catch(e){return fail("rend
   await has("mild 16",flat(16,3,0),["hoodie","sneakers"],["sweater","leatherboots"]);
   await has("bright, wind chill near -5",flat(-1,0,0,14),["beanie","leatherboots"],["toque","boots"]);
   await has("wind chill near -15",flat(-8,0,0,25),["toque","boots"],["beanie","leatherboots"]);
+  // the base layer: by itself in extreme cold, sooner on foot, and else with Too cold
+  await has("wind chill near -26, driving",flat(-17,0,0,20),["baselayer","parka","sweater","boots","toque","gloves","scarf"],["tee"]);
+  await has("wind chill near -18, walking",flat(-10,3,0,22),["baselayer"],[],opts[1]);
+  await has("wind chill near -18, driving",flat(-10,3,0,22),[],["baselayer"]);
+  await has("wind chill near -18, driving, too cold",flat(-10,3,0,22),["baselayer"],["tee"],opts[0],1);
+  await has("wind chill near -26, too warm",flat(-17,0,0,20),["parka","toque","gloves","scarf","boots"],["baselayer"],opts[0],-1);
+  await has("wind chill near -26, too cold: the T-shirt that went on is shown",flat(-17,3,0,20),["baselayer","tee"],[],opts[0],1);
+  for(const [t,w] of[[-4,20],[0,10],[2,15],[8,8]])await has("no base layer at "+t,flat(t,3,0,w),[],["baselayer"]);
   await has("hot",flat(29,0,0),["tee"],["hoodie","beanie","rainshell","leatherboots"]);
   const by=f=>h=>{flat(8,3,0)(h);h.time.forEach((_,i)=>{const [t,c,p,s]=f(i%24);h.temperature_2m[i]=t;h.weather_code[i]=c;h.precipitation_probability[i]=p;if(s)h.snowfall[i]=s})};
   await has("snow in the morning, rain after noon",by(x=>x<12?[0,73,90,.8]:[2,61,80]),["boots","umbrella"],[]);

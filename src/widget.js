@@ -1,21 +1,22 @@
 // What to Wear. One light, the person's own photos, one bar. Forecast: Open-Meteo.
 // Width over height of each photo.
-const RATIO = { parka: .631, puffer: .968, overcoat: .756, trench: .587, trenchnavy: .587, aviator: .887, aviator2: .88, rainshell: .689, sweater: .882, hoodie: .757, tee: .97, jeans: .397, shorts: 1.056, boots: 1.111, leatherboots: 1.298, rainboots: 1.25, sneakers: 1.667, umbrella: 1.158, toque: 1.068, beanie: 1.088, gloves: .93, scarf: 1.042, sunglasses: 2.381, cap: 1.31, car: 2.51 };
-const NAME = { parka: "Parka", puffer: "Puffer", overcoat: "Overcoat", trench: "Trench coat", trenchnavy: "Trench coat", aviator: "Aviator", aviator2: "Aviator", rainshell: "Rain shell", sweater: "Sweater", hoodie: "Hoodie", tee: "T-shirt", jeans: "Jeans", shorts: "Shorts", boots: "Snow boots", leatherboots: "Leather boots", rainboots: "Rain boots", sneakers: "Sneakers", umbrella: "Umbrella", toque: "Toque", beanie: "Beanie", gloves: "Gloves", scarf: "Scarf", sunglasses: "Sunglasses", cap: "Cap", car: "Drive" };
+const RATIO = { parka: .631, puffer: .968, overcoat: .756, trench: .587, trenchnavy: .587, aviator: .887, aviator2: .88, rainshell: .689, sweater: .882, hoodie: .757, baselayer: 1.06, tee: .97, jeans: .397, shorts: 1.056, boots: 1.111, leatherboots: 1.298, rainboots: 1.25, sneakers: 1.667, umbrella: 1.158, toque: 1.068, beanie: 1.088, gloves: .93, scarf: 1.042, sunglasses: 2.381, cap: 1.31, car: 2.51 };
+const NAME = { parka: "Parka", puffer: "Puffer", overcoat: "Overcoat", trench: "Trench coat", trenchnavy: "Trench coat", aviator: "Aviator", aviator2: "Aviator", rainshell: "Rain shell", sweater: "Sweater", hoodie: "Hoodie", baselayer: "Base layer", tee: "T-shirt", jeans: "Jeans", shorts: "Shorts", boots: "Snow boots", leatherboots: "Leather boots", rainboots: "Rain boots", sneakers: "Sneakers", umbrella: "Umbrella", toque: "Toque", beanie: "Beanie", gloves: "Gloves", scarf: "Scarf", sunglasses: "Sunglasses", cap: "Cap", car: "Drive" };
 const COATS = ["parka", "puffer", "overcoat", "trench", "trenchnavy", "aviator", "aviator2", "rainshell"];
-const ORDER = [...COATS, "sweater", "hoodie", "tee", "jeans", "shorts", "boots", "leatherboots", "rainboots", "sneakers", "umbrella", "toque", "beanie", "gloves", "scarf", "sunglasses", "cap"];
-const low = k => (k === "tee" ? "T-shirt" : NAME[k].toLowerCase()), isCoat = k => COATS.includes(k), isInner = k => ["sweater", "hoodie", "tee", "jeans", "shorts"].includes(k), isShoe = k => /boots|sneakers/.test(k);
+const ORDER = [...COATS, "sweater", "hoodie", "baselayer", "tee", "jeans", "shorts", "boots", "leatherboots", "rainboots", "sneakers", "umbrella", "toque", "beanie", "gloves", "scarf", "sunglasses", "cap"];
+const low = k => (k === "tee" ? "T-shirt" : NAME[k].toLowerCase()), isCoat = k => COATS.includes(k), isInner = k => ["sweater", "hoodie", "baselayer", "tee", "jeans", "shorts"].includes(k), isShoe = k => /boots|sneakers/.test(k);
 
 // Each kind of day has a ladder of outfits, light to warm. One tap is one rung, and one rung changes one piece.
 // at: the starting rung when driving, when walking. Below a wind chill of -10 no rung drops the toque, gloves or scarf.
+// The base layer comes by itself at a wind chill of -20, on foot at -15, and else with the last tap on Too cold.
 // Shoes are not on the ladder. They follow the ground: snow boots need snow, freezing rain or a wind chill of -10,
 // rain boots need real rain, leather boots are for drizzle, flurries and dry cold.
 // A toque becomes a light beanie above -8. A trench becomes the rain shell in warm or heavy rain, and on foot.
 const LADDER = {
-  cold: { at: [0, 0], keep: "jeans toque gloves scarf", r: ["parka sweater", "parka sweater tee"] },
-  snow: { at: [1, 1], keep: "jeans toque gloves scarf", r: ["puffer sweater", "parka sweater", "parka sweater tee"] },
-  ice: { at: [1, 1], keep: "jeans toque gloves", r: ["puffer tee", "puffer sweater", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf tee"] },
-  bright: { at: [1, 3], keep: "jeans toque gloves", r: ["aviator tee", "aviator sweater", "aviator sweater scarf", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf tee"] },
+  cold: { at: [1, 1], keep: "jeans toque gloves scarf", r: ["parka sweater", "parka sweater baselayer", "parka sweater baselayer tee"] },
+  snow: { at: [1, 1], keep: "jeans toque gloves scarf", r: ["puffer sweater", "parka sweater", "parka sweater baselayer"] },
+  ice: { at: [1, 1], keep: "jeans toque gloves", r: ["puffer tee", "puffer sweater", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf baselayer"] },
+  bright: { at: [1, 3], keep: "jeans toque gloves", r: ["aviator tee", "aviator sweater", "aviator sweater scarf", "puffer sweater scarf", "parka sweater scarf", "parka sweater scarf baselayer"] },
   rain: { at: [1, 1], keep: "jeans umbrella", r: ["trench tee", "trench sweater", "trench sweater scarf", "trench sweater scarf toque", "trench sweater scarf toque gloves"] },
   warmrain: { at: [1, 1], keep: "umbrella", r: ["tee shorts", "tee jeans", "trench tee jeans", "trench hoodie jeans"] },
   cool: { at: [1, 2], keep: "jeans", r: ["sweater", "aviator sweater", "overcoat sweater", "overcoat sweater scarf", "overcoat sweater scarf toque", "overcoat sweater scarf toque gloves"] },
@@ -49,7 +50,7 @@ function facts(ctx) {
   let cm = 0; for (let h = (eve ? 7 : hour) - 8; h < 21; h++) { const x = cell(day + h); if (x && (x.p >= 35 || (!eve && h <= hour))) cm += x.sf; }
   const snowy = cm >= 1, boots = snowy || any("ice") || lo <= -10 || Math.max(...rest.map(x => x.sd)) >= .05;
   // the outfit
-  const key = lo <= -20 ? "cold" : lo <= -10 || (snowy && lo <= -6) ? "snow" : snowy || any("ice") || (any("rain") && lo <= 0) ? "ice" : lo <= -2 ? "bright" : any("rain") ? (lo >= 15 ? "warmrain" : "rain") : lo >= 18 && hi >= 25 ? "heat" : lo >= 10 ? "sun" : lo >= 4 && clear ? "fall" : "cool";
+  const key = lo <= (drive ? -20 : -15) ? "cold" : lo <= -10 || (snowy && lo <= -6) ? "snow" : snowy || any("ice") || (any("rain") && lo <= 0) ? "ice" : lo <= -2 ? "bright" : any("rain") ? (lo >= 15 ? "warmrain" : "rain") : lo >= 18 && hi >= 25 ? "heat" : lo >= 10 ? "sun" : lo >= 4 && clear ? "fall" : "cool";
   const rain = c => rest.some(x => wetOf(x) === "rain" && c.includes(x.c)), shell = lo >= 15 || !drive || rain([63, 65, 81, 82, 95, 96, 99]), swap = t => t.replace("toque", lo > -8 ? "beanie" : "toque").replace("trench", shell ? "rainshell" : "trench");
   const L = { ...LADDER[key], r: LADDER[key].r.map(swap), keep: swap(LADDER[key].keep) }, at = L.at[drive ? 0 : 1] - (key !== "sun" || hi < 21 ? 0 : hi < 26 ? 1 : 2), down = Math.min(3, at), up = Math.min(3, L.r.length - 1 - at), n = Math.max(-down, Math.min(up, s.tune || 0));
   const diff = (a, b) => { const A = L.r[at + a].split(" "), B = L.r[at + b].split(" "), plus = B.filter(k => !A.includes(k)), minus = A.filter(k => !B.includes(k)); return plus.length ? [plus[0], minus.length ? "instead" : "added"] : [minus[0], "off"]; };
@@ -58,7 +59,7 @@ function facts(ctx) {
   if (coat && (today + (eve ? 1 : 0)) % 2) coat = { trench: "trenchnavy", aviator: "aviator2" }[coat] ?? coat; // the other color every second day
   worn = worn.map(k => (k === base ? coat : k)).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
   const did = n > 0 ? diff(n - 1, n) : n < 0 ? diff(n + 1, n) : null; if (did && did[0] === base) did[0] = coat;
-  const big = coat ?? (["sweater", "hoodie"].find(k => worn.includes(k)) ?? "tee"), shoe = worn.find(isShoe), rank = ["umbrella", "toque", "beanie", "cap", "gloves", "sunglasses", "scarf", "sweater", "hoodie", "tee", "jeans", "shorts"];
+  const big = coat ?? (["sweater", "hoodie"].find(k => worn.includes(k)) ?? "tee"), shoe = worn.find(isShoe), rank = ["umbrella", "baselayer", "toque", "beanie", "cap", "gloves", "sunglasses", "scarf", "sweater", "hoodie", "tee", "jeans", "shorts"];
   let side = [shoe, ...rank.filter(k => k !== big && worn.includes(k))].slice(0, 4); if (did && did[1] !== "off" && did[0] !== big && !side.includes(did[0])) side[side.length - 1] = did[0];
   // what it is doing now, and until when
   const nowKind = eve ? "" : wetOf({ ...now, h: hour }), word = { ice: "Freezing rain", snow: "Snow", rain: "Rain", fog: "Fog" };
@@ -84,7 +85,7 @@ function facts(ctx) {
   const dark = part === "night" || part === "evening" || nowKind !== "";
   const old = ctx.now - s.at > 3 * 36e5;
   const kind = ["snow", "ice", "rain", "fog"].find(any);
-  return { sky: kind ? [word[kind], "cloud-" + (kind === "ice" ? "rain" : kind)] : clear ? ["Clear", "sun"] : ["Cloudy", "cloud"], car, mine, lead, face, drive, eve, hour, part, hue, falling: nowKind, line: old ? "As of " + hourName(ctx, Math.floor((s.at / 36e5 + s.off / 3600) % 24)) : line, two: lo <= -28 ? "Cover all skin" : NAME[big] + " and " + low(worn.includes("umbrella") ? "umbrella" : coat ? shoe : worn.find(k => k === "jeans" || k === "shorts")), big, side, coat, worn, did, n, up, down, next: { up: n < up && diff(n, n + 1), down: n > -down && diff(n, n - 1) }, lo,
+  return { sky: kind ? [word[kind], "cloud-" + (kind === "ice" ? "rain" : kind)] : clear ? ["Clear", "sun"] : ["Cloudy", "cloud"], car, mine, lead, face, drive, eve, hour, part, hue, falling: nowKind, line: old ? "As of " + hourName(ctx, Math.floor((s.at / 36e5 + s.off / 3600) % 24)) : line, two: lo <= -28 ? "Cover all skin" : NAME[big] + " and " + low(worn.includes("umbrella") ? "umbrella" : worn.includes("baselayer") ? "baselayer" : coat ? shoe : worn.find(k => k === "jeans" || k === "shorts")), big, side, coat, worn, did, n, up, down, next: { up: n < up && diff(n, n + 1), down: n > -down && diff(n, n - 1) }, lo,
     temp: show(ctx, now.t), feel: show(ctx, now.f, now.bare), at: (Math.max(7, Math.min(20.9, x)) - 7) / 14, hours: all.map(r => ({ h: r.h, f: r.f })), timed, alert, road, snowy, canClear: !eve && snowy && s.cleared !== today, pic: !eve && snowy && s.cleared !== today ? "car-snow" : dark ? "car-lights" : "car-day",
     cold: "Coldest " + show(ctx, coldest.f, coldest.bare) + " " + when(coldest), warm: "Warmest " + show(ctx, warmest.f, warmest.bare) + " " + when(warmest), range: (now.f - Math.min(...all.map(r => r.f))) / (Math.max(...all.map(r => r.f)) - Math.min(...all.map(r => r.f)) || 1), today };
 }
@@ -196,7 +197,7 @@ const press = (x, y, width, height, label, action, kids, own, cut = 20) => { con
   return Button({ action, label, width, height, ...shape, offset: { x, y } }, ZStack({ align: "topLeading", frameAlign: "topLeading", width, height, ...shape }, Rectangle({ fill: "clear", width, height }), ZStack({ align: "topLeading", frameAlign: "topLeading", width, height, offset: own ? { x: 0, y: 0 } : { x: -x, y: -y } }, kids))); };
 const SHOW = "Show the full outfit";
 function details(ctx, d, W, H) { // the full outfit, and the car as its last piece
-  const small = W < 200, tall = H > 250, mid = !small && !tall, all = ORDER.filter(k => d.worn.includes(k)), worn = all.length > 8 ? all.filter(k => k !== "tee") : all, B = mid ? [208, H - 66, W - 216, 58] : [8, H - 66, W - 16, 58];
+  const small = W < 200, tall = H > 250, mid = !small && !tall, all = ORDER.filter(k => d.worn.includes(k)), worn = all.filter(k => !["jeans", "tee"].slice(0, Math.max(0, all.length - 8)).includes(k)), B = mid ? [208, H - 66, W - 216, 58] : [8, H - 66, W - 16, 58];
   const box = (x, w, label, action, kids) => press(x, B[1], w, 58, label, action, [glass(w, 58, 20), kids], true);
   const word = (t, x, y, w, o) => (ctx.largeText ? null : T(t, x, y, w, 13, { weight: "semibold", ...o })), mids = { frameAlign: "center", textAlign: "center" }, wide = small ? B[2] : mid ? 60 : 236;
   const ride = [small ? null : box(B[0], mid ? 60 : 84, "Show the week", "week", [Icon("calendar-dots", { font: 24, color: WHITE, width: mid ? 60 : 84, height: ctx.largeText ? 58 : 30, offset: { x: 0, y: ctx.largeText ? 0 : 7 } }), word("Week", 2, 36, mid ? 56 : 80, mids)]),
@@ -323,5 +324,5 @@ function step(ctx, by) { const d = facts(ctx), s = ctx.state, [a, b] = s.hit ?? 
 //@@CUTS
 const spots = [...Array(92).keys()].map(n => String.fromCharCode(n + 35)).filter(c => c !== "\\" && c !== "`"), cuts = {};
 const outline = k => cuts[k] ??= CUTS[k].split(" ").flatMap(r => [...Array.from({ length: r.length / 2 }, (_, i) => [i ? "L" : "M", spots.indexOf(r[i * 2]) / (spots.length - 1), spots.indexOf(r[i * 2 + 1]) / (spots.length - 1)]), ["Z"]]);
-const twin = k => ({ trenchnavy: "trench", aviator2: "aviator", rainshell: "parka", hoodie: "sweater", leatherboots: "rainboots", beanie: "toque" })[k] ?? k;
+const twin = k => ({ trenchnavy: "trench", aviator2: "aviator", rainshell: "parka", hoodie: "sweater", baselayer: "sweater", leatherboots: "rainboots", beanie: "toque" })[k] ?? k;
 const glyph = (k, size, o = {}) => Path({ d: outline(twin(k)), width: size, height: size, label: NAME[k], ...o });
