@@ -1,56 +1,60 @@
 // ---- the photos: packed into this file, so that nothing has to be downloaded.
 // Each piece is an outline and a small photo (8x8 cosine blocks, range coded). tools/pack.py makes them.
-const zig = Array.from({ length: 64 }, (_, i) => [i >> 3, i & 7]).sort((a, b) => a[0] + a[1] - b[0] - b[1] || ((a[0] + a[1]) % 2 ? a[0] - b[0] : a[1] - b[1]));
-const COS = Array.from({ length: 64 }, (_, i) => Math.sqrt(((i >> 3) ? 2 : 1) / 8) * Math.cos((2 * (i & 7) + 1) * (i >> 3) * Math.PI / 16));
+const zig = Array.from({ length: 64 }, (_, i) => i).sort((a, b) => (a >> 3) + (a & 7) - (b >> 3) - (b & 7) || (((a >> 3) + (a & 7)) % 2 ? a - b : (a & 7) - (b & 7)));
+const cosines = n => Float32Array.from({ length: 8 * n }, (_, i) => Math.sqrt((i >= n ? 2 : 1) / 8) * Math.cos((2 * (i % n) + 1) * Math.floor(i / n) * Math.PI / 2 / n));
 const opened = {};
-function open(k) {
-  if (opened[k]) return opened[k];
-  const [q, qc, text] = PACK[k], B = [], p = {}; let at = 0, code = 0, rng = 0xFFFFFFFF;
-  for (let i = 0; i < text.length; i += 5) { let v = 0; for (let j = 0; j < 5; j++) { const n = text.charCodeAt(i + j); v = v * 85 + (n === 126 ? 57 : n === 125 ? 1 : n - 35); } B.push(v / 16777216 & 255, v >> 16 & 255, v >> 8 & 255, v & 255); }
-  const byte = () => B[at++] ?? 0; for (let i = 0; i < 4; i++) code = (code * 256 + byte()) >>> 0;
+// Opens one photo. A tap may start cold on a phone, so this is made to be quick: flat arrays, no work on zeros,
+// and with `n` = 4 only half the size is worked out, which is all that a small piece can show.
+function open(k, n) {
+  if (opened[k + n]) return opened[k + n];
+  const [q, qc, text] = PACK[k], B = new Uint8Array(text.length * .8), odds = new Uint16Array(5001).fill(2048), seen = new Uint8Array(5001), COS = cosines(n); let at = 4, code = 0, rng = 0xFFFFFFFF;
+  for (let i = 0, o = 0; i < text.length;) { let v = 0; for (let j = 0; j < 5; j++) { const c = text.charCodeAt(i++); v = v * 85 + (c === 126 ? 57 : c === 125 ? 1 : c - 35); } B[o++] = v / 16777216; B[o++] = v >> 16; B[o++] = v >> 8; B[o++] = v; }
+  for (let i = 0; i < 4; i++) code = code * 256 + B[i];
   const bit = c => {
-    const s = p[c] ??= [2048, 0], n = s[1]++, m = (rng >>> 12) * s[0], r = n > 14 ? 5 : n > 4 ? 4 : n < 2 ? 2 : 3; let b = 0;
-    if (code >= m) { b = 1; code -= m; rng -= m; s[0] -= s[0] >> r; } else { rng = m; s[0] += (4096 - s[0]) >> r; }
-    s[0] = s[0] < 40 ? 40 : s[0] > 4056 ? 4056 : s[0]; while (rng < 16777216) { rng = rng * 256; code = code * 256 + byte(); } return b;
+    let s = odds[c], b = 0; const m = (rng >>> 12) * s, u = seen[c], r = u > 14 ? 5 : u > 4 ? 4 : u < 2 ? 2 : 3; if (u < 15) seen[c] = u + 1;
+    if (code >= m) { b = 1; code -= m; rng -= m; s -= s >> r; if (s < 40) s = 40; } else { rng = m; s += (4096 - s) >> r; if (s > 4056) s = 4056; }
+    odds[c] = s; while (rng < 16777216) { rng *= 256; code = code * 256 + (B[at++] || 0); } return b;
   };
-  const num = c => { let n = 0, v = 1; while (n < 24 && bit(c + Math.min(n, 11))) n++; for (let i = n - 1; i >= 0; i--) v = v * 2 + bit(c + (i === n - 1 ? 12 + Math.min(n, 8) : 30)); return v - 1; }, sgn = c => { const v = num(c); return v & 1 ? (v + 1) / 2 : -v / 2; };
+  const num = c => { let n = 0, v = 1; while (n < 24 && bit(c + (n < 11 ? n : 11))) n++; for (let i = n - 1; i >= 0; i--) v = v * 2 + bit(c + (i === n - 1 ? 12 + (n < 8 ? n : 8) : 30)); return v - 1; }, sgn = c => { const v = num(c); return v & 1 ? (v + 1) / 2 : -v / 2; };
   const w = num(300), h = num(300), shapes = Array.from({ length: num(320) }, () => { let x = 0, y = 0; return Array.from({ length: num(340) }, () => [x += sgn(400), y += sgn(440)]); });
-  const plane = (w, h, q, c, slope) => {
-    const W = Math.ceil(w / 8), H = Math.ceil(h / 8), S = W * 8, out = new Float32Array(S * H * 8), dc = new Int32Array((W + 1) * (H + 1)), nz = new Int32Array((W + 1) * (H + 1)), f = new Float32Array(64), t = new Float32Array(64);
+  const plane = (w, h, q, c, slope, n, COS) => {
+    const W = Math.ceil(w / 8), H = Math.ceil(h / 8), S = W * n, out = new Float32Array(S * H * n), dc = new Int32Array((W + 1) * (H + 1)), nz = new Int32Array((W + 1) * (H + 1)), f = new Float32Array(64), t = new Float32Array(8);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const o = (y + 1) * (W + 1) + x + 1, l = o - 1, u = o - W - 1, pred = x && y ? Math.floor((dc[l] + dc[u]) / 2) : x ? dc[l] : dc[u];
+      const o = (y + 1) * (W + 1) + x + 1, l = o - 1, u = o - W - 1, pred = x && y ? Math.floor((dc[l] + dc[u]) / 2) : x ? dc[l] : dc[u], to = y * n * S + x * n;
       if (!bit(c + (x && nz[l] >= 0 ? 1 : 0))) { dc[o] = pred; nz[o] = -1; continue; }
-      f.fill(0); dc[o] = pred + sgn(c + 10); f[0] = dc[o] * q; let i = 1, z = 0, prev = 0; const near = Math.min(2, Math.floor((Math.max(nz[l], 0) + Math.max(nz[u], 0)) / 7));
+      dc[o] = pred + sgn(c + 10); let i = 1, z = 0, prev = 0, rows = 1; const sum = (nz[l] > 0 ? nz[l] : 0) + (nz[u] > 0 ? nz[u] : 0), near = sum < 7 ? 0 : sum < 14 ? 1 : 2;
       while (i < 64) { const b = i < 7 ? i : i < 12 ? 7 : i < 20 ? 8 : i < 34 ? 9 : 10; if (!z && bit(c + 60 + b * 3 + near)) break;
-        if (bit(c + 100 + b * 3 + Math.min(prev, 2))) { const a = num(c + 150 + 40 * Math.min(prev, 1)) + 1, [r, s] = zig[i]; f[r * 8 + s] = (bit(5000) ? -a : a) * q * (1 + slope * (r + s)); prev = Math.min(2, a); z = 0; nz[o]++; } else { prev = 0; z = 1; } i++; }
-      t.fill(0); for (let r = 0; r < 8; r++) for (let s = 0; s < 8; s++) { const v = f[r * 8 + s]; if (v) for (let n = 0; n < 8; n++) t[r * 8 + n] += v * COS[s * 8 + n]; }
-      for (let r = 0; r < 8; r++) for (let n = 0; n < 8; n++) { const v = t[r * 8 + n]; if (v) for (let m = 0; m < 8; m++) out[(y * 8 + m) * S + x * 8 + n] += v * COS[r * 8 + m]; }
-    } return { out, S, w, h }; };
-  const Y = plane(w, h, q, 1000, .16), cw = (w + 3) >> 2, ch = (h + 3) >> 2, U = plane(cw, ch, qc, 2000, .2), V = plane(cw, ch, qc, 2000, .2);
-  return opened[k] = { w, h, shapes, Y, U, V };
+        if (bit(c + 100 + b * 3 + prev)) { const a = num(prev ? c + 190 : c + 150) + 1, g = zig[i], r = g >> 3; f[g] = (bit(5000) ? -a : a) * q * (1 + slope * (r + (g & 7))); rows |= 1 << r; prev = a > 1 ? 2 : 1; z = 0; nz[o]++; } else { prev = 0; z = 1; } i++; }
+      const flat = dc[o] * q / 8; if (!nz[o]) { for (let a = 0; a < n; a++) out.fill(flat, to + a * S, to + a * S + n); continue; }
+      f[0] = 0; for (let a = 0; a < n; a++) out.fill(flat, to + a * S, to + a * S + n);
+      for (let r = 0; r < n; r++) { if (!(rows >> r & 1)) continue; t.fill(0); for (let s = 0; s < n; s++) { const v = f[r * 8 + s]; if (v) for (let m = 0; m < n; m++) t[m] += v * COS[s * n + m]; }
+        for (let a = 0; a < n; a++) { const v = COS[r * n + a], p = to + a * S; for (let m = 0; m < n; m++) out[p + m] += v * t[m]; } }
+      f.fill(0);
+    } return { out, S, w: Math.ceil(w * n / 8), h: Math.ceil(h * n / 8) }; };
+  const cw = (w + 3) >> 2, ch = (h + 3) >> 2, C8 = n < 8 ? cosines(8) : COS;
+  return opened[k + n] = { w, h, shapes, Y: plane(w, h, q, 1000, .16, n, COS), U: plane(cw, ch, qc, 2000, .2, 8, C8), V: plane(cw, ch, qc, 2000, .2, 8, C8) };
 }
 const HEX = Array.from({ length: 256 }, (_, n) => (n + 256).toString(16).slice(1));
 // Paints one piece into the box x, y, w, h. The navy trench and the dark aviator are the photo of the other color, recolored:
 // g is 0 on the leather and 1 on the pale collar.
 function paint(c, k, x, y, w, h, shadow = true) {
-  const navy = k === "trenchnavy", dark = k === "aviator", P = open(navy ? "trench" : dark ? "aviator2" : k), { Y, U, V } = P, fine = Math.max(w, h) < 62 ? 1.9 : 1.3, nw = Math.min(P.w, Math.ceil(w * fine)), nh = Math.min(P.h, Math.ceil(h * fine)), sx = w / nw, sy = h / nh, line = new Path2D(), byte = v => HEX[v < 0 ? 0 : v > 255 ? 255 : v + .5 | 0];
+  const navy = k === "trenchnavy", dark = k === "aviator", big = Math.max(w, h), small = big < 62, half = (small && (isCoat(k) || ["sweater", "hoodie", "tee"].includes(k))) || (k === "car" && w < 130), P = open(navy ? "trench" : dark ? "aviator2" : k, half ? 4 : 8), { Y, U, V } = P, fine = small ? 1.7 : 1.25, nw = Math.min(Y.w, Math.ceil(w * fine)), nh = Math.min(Y.h, Math.ceil(h * fine)), sx = w / nw, sy = h / nh, line = new Path2D();
   let X = 0, Z = 0; for (const s of P.shapes) for (const [a, b] of s) { X = Math.max(X, a); Z = Math.max(Z, b); }
   for (const s of P.shapes) { s.forEach(([a, b], i) => { const [m, n] = s[(i + 1) % s.length], ax = x + a / X * w, ay = y + b / Z * h, bx = x + m / X * w, by = y + n / Z * h; if (!i) line.moveTo((ax + bx) / 2, (ay + by) / 2); else line.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2); }); const [a, b] = s[0], [m, n] = s[1]; line.quadraticCurveTo(x + a / X * w, y + b / Z * h, x + (a + m) / 2 / X * w, y + (b + n) / 2 / Z * h); line.closePath(); }
   // The colors are stored at a quarter of the size: one row of them is blended for each strip, not one point at a time.
   const row = (M, j, to) => { const v = Math.max(0, Math.min(M.h - 1, (j - 1.5) / 4)), b = v | 0, q = v - b, o = b * M.S, p = Math.min(b + 1, M.h - 1) * M.S, m = M.out; for (let i = 0; i < M.w; i++) to[i] = m[o + i] * (1 - q) + m[p + i] * q; to[M.w] = to[M.w - 1]; };
-  const RU = new Float32Array(U.w + 1), RV = new Float32Array(V.w + 1), small = Math.max(w, h) < 62, at = [], left = [], part_ = [];
-  for (let i = 0; i < nw; i++) { at[i] = Math.floor((i + .5) * P.w / nw); const u = Math.max(0, Math.min(U.w - 1, (at[i] - 1.5) / 4)); left[i] = u | 0; part_[i] = u - left[i]; }
-  if (shadow && !small) { c.save(); c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = Math.max(w, h) * .07; c.shadowOffsetY = Math.max(w, h) * .03; c.fillStyle = "#15161a"; c.fill(line, "evenodd"); c.restore(); }
-  c.save(); c.clip(line, "evenodd"); const m = c.getTransform();
+  const F = () => new Float32Array(nw), RU = new Float32Array(U.w + 1), RV = new Float32Array(V.w + 1), at = new Uint16Array(nw), left = new Uint16Array(nw), part = F(), R = F(), G = F(), B = F(), scale = half ? 2 : 1, dots = new Uint16Array(nw);
+  for (let i = 0; i < nw; i++) { at[i] = (i + .5) * Y.w / nw; const u = Math.max(0, Math.min(U.w - 1, (at[i] * scale - 1.5) / 4)); left[i] = u; part[i] = u - left[i]; }
+  if (shadow && !small) { c.save(); c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = big * .07; c.shadowOffsetY = big * .03; c.fillStyle = "#15161a"; c.fill(line, "evenodd"); c.restore(); }
+  c.save(); c.clip(line, "evenodd"); const m = c.getTransform(), hex = v => HEX[v < 0 ? 0 : v > 255 ? 255 : v + .5 | 0], near = (M, a, b, i) => { const v = M[a] + (M[i] - M[a]) * (b - a) / (i - a) - M[b]; return v < 2.6 && v > -2.6; };
   const strips = () => {
-    for (let n = 0; n < nh; n++) { const j = Math.floor((n + .5) * P.h / nh), top = y + n * sy - (n ? 0 : 2), tall = sy * 1.6 + (n ? 0 : 2), dots = [], line = j * Y.S; let last = null, held = null; if (!navy) { row(U, j, RU); row(V, j, RV); }
-      for (let i = 0; i < nw; i++) { const f = left[i], z = part_[i], L = Y.out[line + at[i]] + 128, g = dark ? Math.max(0, Math.min(1, (L - 125) / 35)) : 1, l = navy ? L * .42 - 3 : L * (.64 + .36 * g), u = navy ? L * .095 + 2 : (RU[f] + (RU[f + 1] - RU[f]) * z) * g - 4 * (1 - g), v = navy ? L * -.057 : (RV[f] + (RV[f + 1] - RV[f]) * z) * g + 5.5 * (1 - g), r = l + v / .713, b = l + u / .564, C = [r, (l - .299 * r - .114 * b) / .587, b];
-        // a point between two others is left out where the straight line says the same
-        if (last && held && i < nw - 1) { const q = (held.i - last.i) / (i - last.i); if (held.i - last.i < 6 && Math.abs(last.C[0] + (C[0] - last.C[0]) * q - held.C[0]) < 2.2 && Math.abs(last.C[1] + (C[1] - last.C[1]) * q - held.C[1]) < 2.2 && Math.abs(last.C[2] + (C[2] - last.C[2]) * q - held.C[2]) < 2.2) { held = { i, C }; continue; } }
-        if (held) { dots.push(held); last = held; } held = { i, C }; }
-      dots.push(held);
+    for (let n = 0; n < nh; n++) { const j = (n + .5) * Y.h / nh | 0, top = y + n * sy - (n ? 0 : 2), tall = sy * 1.6 + (n ? 0 : 2), o = j * Y.S; if (!navy) { row(U, j * scale, RU); row(V, j * scale, RV); }
+      for (let i = 0; i < nw; i++) { let l = Y.out[o + at[i]] + 128, u, v; if (navy) { u = l * .095 + 2; v = l * -.057; l = l * .42 - 3; } else { const f = left[i], z = part[i]; u = RU[f] + (RU[f + 1] - RU[f]) * z; v = RV[f] + (RV[f + 1] - RV[f]) * z; if (dark && l < 160) { const g = l < 125 ? 0 : (l - 125) / 35; l *= .64 + .36 * g; u = u * g - 4 * (1 - g); v = v * g + 5.5 * (1 - g); } }
+        const r = R[i] = l + v / .713, b = B[i] = l + u / .564; G[i] = (l - .299 * r - .114 * b) / .587; }
+      // a point between two others is left out where the straight line says the same
+      let d = 0, last = 0; dots[d++] = 0; for (let i = 2; i < nw; i++) if (i - last > 7 || !near(G, last, i - 1, i) || !near(R, last, i - 1, i) || !near(B, last, i - 1, i)) dots[d++] = last = i - 1; dots[d++] = nw - 1;
       // iOS takes few color stops in one gradient, so a long row is painted in parts
-      for (let a = 0; a < dots.length - 1; a += 40) { const part = dots.slice(a, a + 41), X = q => x + (q.i + .5) * sx, A = X(part[0]), B = X(part[part.length - 1]), g = c.createLinearGradient(A, 0, B, 0); part.forEach(q => g.addColorStop((X(q) - A) / (B - A), "#" + q.C.map(byte).join(""))); c.fillStyle = g; const l = a ? A : x - 2, r = a + 41 >= dots.length ? x + w + 2 : B + .3; c.fillRect(l, top, r - l, tall); }
+      for (let a = 0; a < d - 1; a += 40) { const e = Math.min(a + 40, d - 1), A = x + (dots[a] + .5) * sx, W = (dots[e] - dots[a]) * sx, g = c.createLinearGradient(A, 0, A + W, 0); for (let q = a; q <= e; q++) { const i = dots[q]; g.addColorStop(Math.min(1, (i - dots[a]) * sx / W), "#" + hex(R[i]) + hex(G[i]) + hex(B[i])); } c.fillStyle = g; const l = a ? A : x - 2; c.fillRect(l, top, (e === d - 1 ? x + w + 2 : A + W + .3) - l, tall); }
     }
   };
   // a small piece needs no softening: its strips are finer than the eye

@@ -15,7 +15,7 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **Adjusts with a tap.** "Too cold" or "Too warm" changes one piece at a time. In severe cold it never drops the toque, gloves, scarf or boots.
 - **Opens in place.** A tap on the widget turns it to the full outfit, with every piece named. Another tap turns it back.
 - **Knows when to layer.** At a wind chill of −20 (−15 on foot) a thermal base layer joins the outfit by itself.
-- **Shows the week.** From the full outfit, the Week button opens the days ahead: weather, high, low and the main piece for each day. Medium shows 5 days and large shows 7.
+- **Shows the week.** The Week button, on the main screen in medium and in the full outfit, opens the days ahead: weather, high, low and the main piece for each day. Medium shows 5 days and large shows 7.
 - **Looks ahead.** It shows the coldest and warmest points of the day, and tomorrow's outfit in the evening.
 - **Follows the sky.** The background light changes with the time of day and with rain, snow or fog.
 - **Knows when you drive.** The car comes forward by itself on snowy or icy mornings and at the hours you usually open it. It names the outfit too, and stays away for the day once tapped away.
@@ -45,10 +45,11 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **One material for every button.** Clear glass with the light on its upper edge, and full colour while an adjustment is on.
 - **Spacing is tested, not guessed.** Words crowded the buttons in the small size. `tests/spacing.cjs` now measures the gaps between words, photos and buttons in 11,520 views.
 - **One set of icons.** iOS shows Lock Screen widgets in one colour, so `tools/glyphs.py` turns each clothing photo into a clean silhouette with its seams, zips and pockets.
-- **One soft motion.** Early versions bounced and popped. Now everything shares one soft spring: the outfit fades in as a single page, Week and Drive slide in from the right and leave the same way, clothes glide or fade in place, the words roll like numbers, and snow stays still under a tap.
+- **One soft motion.** Early versions bounced and popped. Now everything shares one soft spring: each view fades in as a single page, clothes glide or fade in place, the words roll like numbers, and snow stays still under a tap.
 - **Shoes follow the ground, not the thermometer.** On a real 1 °C day it suggested snow boots, because a dry, cold evening was enough to trigger them. Boots now need about 1 cm of new snow, 5 cm lying, freezing rain or a wind chill of −10. That same day is now one of the tests, and gets leather boots.
 - **Room for more, without more room.** Five new pieces and the week had to fit in the last 272 bytes. Tighter packing, a tidier build and one photo that paints both aviator colours made the space.
 - **Speed before effects.** On a real iPhone the first smooth version felt slow. Each tap was drawing future hours nobody would see, and every small piece had its own blur and shadow. Cutting that made a tap about 2 to 7 times lighter, and the motion itself now takes about a fifth of a second.
+- **Measure the cold start.** The first speed test kept the photos unpacked between taps, which a phone may not do. Measured from a fresh start, opening the full outfit cost 106 ms. A faster unpacker, half-size photos for small pieces and lighter painting brought it to 43 ms. The test now starts cold every time.
 
 ![After a tap on Too cold](screenshots/tapped.png)
 
@@ -80,7 +81,7 @@ To rebuild: `python3 tools/pack.py`, `python3 tools/glyphs.py`, then `sh tools/b
 ```
 node tests/qa.cjs              # everything it shows and does
 node tests/spacing.cjs         # how close words, photos and buttons stand
-node --jitless tests/speed.cjs # what one tap costs, as on a phone
+node tests/speed.cjs           # what one tap costs from a cold start
 ```
 
 The test draws the widget across temperatures from −38° to 34°, 12 weather types, 8 times of day, every size and every setting, with repeated taps. It also plays through the drive: snow, ice, habits, and tapping it away. It also checks each piece in its own weather, plays through the week, opens and closes the full outfit, and covers a failed forecast, an unknown city and refused location.
