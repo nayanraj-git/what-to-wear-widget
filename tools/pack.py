@@ -111,25 +111,22 @@ def encode(e,A,w,q,qc,eps=1.1,cs=None):
     return dict(w=w,h=h,W=W,H=H,x0=int(x0),y0=int(y0),polys=polys,Y=R+128,B=B,R=Rr,cs=cs)
 import json
 W={"parka":(100,14),"puffer":(124,22),"overcoat":(104,12),"trench":(92,21),"aviator2":(116,23),"rainshell":(98,15),"sweater":(116,27),"hoodie":(106,25),"baselayer":(96,19),"tee":(112,16),"jeans":(46,19),"shorts":(66,16),"boots":(80,19),"leatherboots":(80,19),"rainboots":(76,19),"sneakers":(80,20),"umbrella":(76,16),"toque":(74,20),"beanie":(74,8),"gloves":(74,21),"scarf":(78,23),"sunglasses":(76,20),"cap":(76,15),"car":(256,17)}
-def b85(b):
-    b=b+b"\0"*(-len(b)%4); o=""
-    for i in range(0,len(b),4):
-        v=int.from_bytes(b[i:i+4],"big"); s=[]
-        for _ in range(5): s.append(v%85); v//=85
-        o+="".join({57:"~",1:"}"}.get(n,chr(n+35)) for n in reversed(s))
-    return o
+LETTERS=[chr(c) for c in range(35,127) if c!=92] # 91 letters that need no escape: two of them hold 13 bits
+def text(b):
+    b=b.rstrip(b"\0"); pad=-len(b)*8%13; n=int.from_bytes(b,"big")<<pad
+    return "".join(LETTERS[(n>>s&8191)//91]+LETTERS[(n>>s&8191)%91] for s in range(len(b)*8+pad-13,-1,-13))
 out={}; meta={}; tot=0
 car=load("car-day"); al=car[...,3]
 # the body of the car without its floor
 for k,(w,q) in W.items():
     A=load("car-day" if k=="car" else k)
     if k=="beanie": A[...,:3]=np.clip((A[...,:3]-50)*1.5+76,0,255) # charcoal on a near-black widget: lifted, so that the knit shows
-    e=Enc(); m=encode(e,A,w,q,6,.9); b=e.done(); out[k]=[q,6,b85(b)]; tot+=len(b)
+    e=Enc(); m=encode(e,A,w,q,6,.9); b=e.done(); out[k]=[q,6,text(b)]; tot+=len(b)
     meta[k]=(m["w"],m["h"],m["x0"],m["y0"],int(m["W"]),int(m["H"]))
 # the snow on the car: what the snowy photo has and the clear one has not
 S=load("car-snow"); d=((S[...,3]>200)&((al<128)|(np.abs(S[...,:3]-car[...,:3]).sum(-1)>90))&(S[...,:3].mean(-1)>95)).astype(np.uint8); d[330:]=0
 d=cv2.morphologyEx(d,cv2.MORPH_CLOSE,np.ones((9,9),np.uint8)); d=cv2.morphologyEx(d,cv2.MORPH_OPEN,np.ones((5,5),np.uint8)); S[...,3]=d*255.
-e=Enc(); cs=contours(S[...,3].astype(np.uint8),.9); cs=[max(cs,key=cv2.contourArea)]; m=encode(e,S,150,16,14,.9,cs); b=e.done(); out["snow"]=[16,14,b85(b)]; tot+=len(b); meta["snow"]=(m["w"],m["h"],m["x0"],m["y0"],int(m["W"]),int(m["H"])); print("snow",len(b),meta["snow"],"car",meta["car"])
+e=Enc(); cs=contours(S[...,3].astype(np.uint8),.9); cs=[max(cs,key=cv2.contourArea)]; m=encode(e,S,150,16,14,.9,cs); b=e.done(); out["snow"]=[16,14,text(b)]; tot+=len(b); meta["snow"]=(m["w"],m["h"],m["x0"],m["y0"],int(m["W"]),int(m["H"])); print("snow",len(b),meta["snow"],"car",meta["car"])
 t,n=load("trench"),load("trenchnavy"); mm=t[...,3]>250; T=t[mm][:,:3]; N=n[mm][:,:3]; y=lambda a:a@[.299,.587,.114]
 A_=np.polyfit(y(T),y(N),1); print("navy luma",A_,"U",np.polyfit(y(T),(N[:,2]-y(N))*.564,1),"V",np.polyfit(y(T),(N[:,0]-y(N))*.713,1))
 s="const PACK = {\n"+"".join(f'  {k}: [{q}, {qc}, "{t}"],\n' for k,(q,qc,t) in out.items())+"};\n"

@@ -14,19 +14,24 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **Uses the "feels like" value.** Wind chill and humidex are worked out with Environment Canada's formulas.
 - **Adjusts with a tap.** "Too cold" or "Too warm" changes one piece at a time. In severe cold it never drops the toque, gloves, scarf or boots.
 - **Three screens, one level.** Wear, Week and Drive sit behind tabs that never move. There is no back button and nothing to close. A tap on the content shows the name of each piece.
-- **Or a stack.** The Screen setting turns a copy into Wear, Week or Drive alone. Three copies dragged on top of each other can be swiped like any iPhone stack.
+- **Or a stack.** The Screen setting turns a copy into Wear, Today, Week or Drive alone. Copies dragged on top of each other can be swiped like any iPhone stack.
+- **Says when to change.** Today shows five points of the day with the weather and the "feels like" value. A soft rail sits under the hours that need an umbrella, a toque or a coat. On a steady day it says so.
 - **Knows when to layer.** At a wind chill of −20 (−15 on foot) a thermal base layer joins the outfit by itself.
 - **Shows the week.** Weather, chance of rain or snow, high, low and the main piece for each day. Medium shows 5 days and large shows 7.
 - **Looks ahead.** It shows the coldest and warmest points of the day, and tomorrow's outfit in the evening.
-- **Follows the sky.** The background light changes with the time of day and with rain, snow or fog.
+- **Follows the sky.** The background is a sky: blue by day, warm at sunrise and sunset, stars on a clear night, soft grey cloud for rain and snow.
 - **Knows when you drive.** The car comes forward by itself on snowy or icy mornings and at the hours you usually open it. It names the outfit too, and stays away for the day once tapped away.
 - **Works on the Lock Screen** in three sizes, with icons cut from the same clothes.
 
 ![Wear, Week and Drive behind fixed tabs](screenshots/flow.png)
 
-![The same three screens as separate copies for a stack](screenshots/stack.png)
+![Four screens as separate copies for a stack](screenshots/stack.png)
 
 ![A bitter cold day with every piece named](screenshots/expanded.png)
+
+![When the outfit changes during the day](screenshots/today.png)
+
+![Morning, afternoon, evening, night, rain and snow](screenshots/skies.png)
 
 ![The week ahead in the large size](screenshots/week.png)
 
@@ -45,8 +50,10 @@ A weather app says −4°. It doesn't say that the wind makes it feel like −11
 - **One hero.** The coat is the largest thing in every size, because it is the biggest decision.
 - **No calendar, no setup.** The first idea was to read a calendar to know when to show the car. It needed an account, a daily task and more settings. Instead, the car is the last piece of the outfit, and the widget remembers on the phone when it gets opened.
 - **Real buttons, not invisible ones.** The first version laid clear tap areas around the artwork, so a tap had no visible answer. Now the clothes and labels sit inside the buttons, and iOS dims them at once. "Too cold" and "Too warm" are two separate buttons, big enough for gloves. On a real iPhone the press highlight then showed as a square, so every button is now cut to a round shape that follows the widget's own corners.
-- **One material for every button.** Clear glass with the light on its upper edge, and full colour while an adjustment is on.
-- **Spacing is tested, not guessed.** Words crowded the buttons in the small size. `tests/spacing.cjs` now measures the gaps between words, photos and buttons in 19,200 views.
+- **One material for every button.** Flat dark glass with no outline, and full colour while an adjustment is on.
+- **From a glow to a sky.** The first look was near-black with a coloured light behind the clothes. Dark coats sank into it, and the light read as decoration. Each background is now a soft mesh of six colours, close to what is outside the window. White text stays readable on all of them, and the dark pieces finally show.
+- **Hours with a reason.** A plain hourly strip would repeat the Weather app. Today only marks the hours when the outfit changes. A piece goes on at its own "feels like" value and comes off 3 degrees above it, so one mild hour changes nothing.
+- **Spacing is tested, not guessed.** Words crowded the buttons in the small size. `tests/spacing.cjs` now measures the gaps between words, photos and buttons in 23,040 views.
 - **One set of icons.** iOS shows Lock Screen widgets in one colour, so `tools/glyphs.py` turns each clothing photo into a clean silhouette with its seams, zips and pockets.
 - **One soft motion.** Early versions bounced, popped and slid. Now the background, the tabs and the buttons stand still. Only the content fades, and the light behind the chosen tab glides to its new place.
 - **Flat, not nested.** The old flow had a main view, a full outfit behind a tap, a week behind a button and a back button that changed place. It felt like a small app. Apple's guidance is to keep widgets glanceable, so every screen is now one tap or one swipe away, and the whole outfit shows from the start.
