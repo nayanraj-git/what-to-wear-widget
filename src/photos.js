@@ -40,27 +40,31 @@ const HEX = Array.from({ length: 256 }, (_, n) => (n + 256).toString(16).slice(1
 // Paints one piece into the box x, y, w, h. The navy trench and the dark aviator are the photo of the other color, recolored:
 // g is 0 on the leather and 1 on the pale collar.
 function paint(c, k, x, y, w, h, shadow = true) {
-  const navy = k === "trenchnavy", dark = k === "aviator", big = max(w, h), small = big < 62, half = (small && (isCoat(k) || ["sweater", "hoodie", "tee"].includes(k))) || (k === "car" && w < 130), P = open(navy ? "trench" : dark ? "aviator2" : k, half ? 4 : 8), { Y, U, V } = P, fine = small ? 1.6 : 1.12, nw = min(Y.w, ceil(w * fine)), nh = min(Y.h, ceil(h * fine)), sx = w / nw, sy = h / nh, line = new Path2D();
+  const navy = k === "trenchnavy", dark = k === "aviator", big = max(w, h), small = big < 62, half = (small && (isCoat(k) || ["sweater", "hoodie", "tee"].includes(k))) || (k === "car" && w < 130), P = open(navy ? "trench" : dark ? "aviator2" : k, half ? 4 : 8), { Y, U, V } = P, soft = big > 92, fine = soft ? 1.12 : 1.34, near = small ? 5 : soft ? 3.6 : 2.8,  nw = min(Y.w, ceil(w * fine)), nh = min(Y.h, ceil(h * fine)), sx = w / nw, sy = h / nh, line = new Path2D();
   let X = 0, Z = 0; for (const s of P.shapes) for (const [a, b] of s) { X = max(X, a); Z = max(Z, b); }
   for (const s of P.shapes) { s.forEach(([a, b], i) => { const [m, n] = s[(i + 1) % s.length], ax = x + a / X * w, ay = y + b / Z * h, bx = x + m / X * w, by = y + n / Z * h; if (!i) line.moveTo((ax + bx) / 2, (ay + by) / 2); else line.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2); }); const [a, b] = s[0], [m, n] = s[1]; line.quadraticCurveTo(x + a / X * w, y + b / Z * h, x + (a + m) / 2 / X * w, y + (b + n) / 2 / Z * h); line.closePath(); }
   // The colors are stored at a quarter of the size: one row of them is blended for each strip, not one point at a time.
   const row = (M, j, to) => { const v = max(0, min(M.h - 1, (j - 1.5) / 4)), b = v | 0, q = v - b, o = b * M.S, p = min(b + 1, M.h - 1) * M.S, m = M.out; for (let i = 0; i < M.w; i++) to[i] = m[o + i] * (1 - q) + m[p + i] * q; to[M.w] = to[M.w - 1]; };
   const F = () => new Float32Array(nw), RU = new Float32Array(U.w + 1), RV = new Float32Array(V.w + 1), at = new Uint16Array(nw), left = new Uint16Array(nw), part = F(), L = F(), scale = half ? 2 : 1, dots = new Uint16Array(nw);
   for (let i = 0; i < nw; i++) { at[i] = (i + .5) * Y.w / nw; const u = max(0, min(U.w - 1, (at[i] * scale - 1.5) / 4)); left[i] = u; part[i] = u - left[i]; }
-  if (shadow && !small) { c.save(); c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = big * .07; c.shadowOffsetY = big * .03; c.fillStyle = "#15161a"; c.fill(line, "evenodd"); c.restore(); }
+  // its shadow is the outline laid down five times, each a little lower. A real blur would be worked out again in every frame of a fade or a swipe.
+  if (shadow && !small) { c.save(); c.fillStyle = "rgba(0,0,0,.055)"; for (let i = 0; i < 5; i++) { c.translate(0, big * .008); c.fill(line, "evenodd"); } c.restore(); }
   c.save(); c.clip(line, "evenodd"); const m = c.getTransform(), hex = v => HEX[v < 0 ? 0 : v > 255 ? 255 : v + .5 | 0];
   const strips = () => {
-    for (let n = 0; n < nh; n++) { const j = (n + .5) * Y.h / nh | 0, top = y + n * sy - (n ? 0 : 2), tall = sy * 1.6 + (n ? 0 : 2), o = j * Y.S; if (!navy) { row(U, j * scale, RU); row(V, j * scale, RV); }
+    for (let n = 0, e = 1; n < nh; n = e, e++) { const j = (n + .5) * Y.h / nh | 0, o = j * Y.S;
+      // rows that look alike are painted as one strip: iOS keeps every strip, and draws it again in each frame that moves
+      for (; e < nh && e - n < 5; e++) { const p = ((e + .5) * Y.h / nh | 0) * Y.S; let same = true; for (let i = 0; i < nw && same; i += 2) { const v = Y.out[p + at[i]] - Y.out[o + at[i]]; same = v < near && v > -near; } if (!same) break; }
+      const top = y + n * sy - (n ? 0 : 2), tall = sy * (e - n + .6) + (n ? 0 : 2); if (!navy) { row(U, j * scale, RU); row(V, j * scale, RV); }
       // Only light decides which points are needed: one between two others goes where the straight line says the same. Color is worked out for the rest.
       for (let i = 0; i < nw; i++) L[i] = Y.out[o + at[i]];
-      let d = 0, last = 0; dots[d++] = 0; for (let i = 2; i < nw; i++) { const v = L[last] + (L[i] - L[last]) * (i - 1 - last) / (i - last) - L[i - 1]; if (i - last > 7 || v > 2.4 || v < -2.4) dots[d++] = last = i - 1; } dots[d++] = nw - 1;
+      let d = 0, last = 0; dots[d++] = 0; for (let i = 2; i < nw; i++) { const v = L[last] + (L[i] - L[last]) * (i - 1 - last) / (i - last) - L[i - 1]; if (i - last > 15 || v > near || v < -near) dots[d++] = last = i - 1; } dots[d++] = nw - 1;
       // iOS takes few color stops in one gradient, so a long row is painted in parts
       for (let a = 0; a < d - 1; a += 40) { const e = min(a + 40, d - 1), A = x + (dots[a] + .5) * sx, W = (dots[e] - dots[a]) * sx, g = c.createLinearGradient(A, 0, A + W, 0); for (let q = a; q <= e; q++) { const i = dots[q]; let l = L[i] + 128, u, v; if (navy) { u = l * .095 + 2; v = l * -.057; l = l * .42 - 3; } else { const f = left[i], z = part[i]; u = RU[f] + (RU[f + 1] - RU[f]) * z; v = RV[f] + (RV[f + 1] - RV[f]) * z; if (dark && l < 160) { const g = l < 125 ? 0 : (l - 125) / 35; l *= .64 + .36 * g; u = u * g - 4 * (1 - g); v = v * g + 5.5 * (1 - g); } }
           const r = l + v / .713, b = l + u / .564; g.addColorStop(min(1, (i - dots[a]) * sx / W), "#" + hex(r) + hex((l - .299 * r - .114 * b) / .587) + hex(b)); } c.fillStyle = g; const l = a ? A : x - 2; c.fillRect(l, top, (e === d - 1 ? x + w + 2 : A + W + .3) - l, tall); }
     }
   };
   // a small piece needs no softening: its strips are finer than the eye
-  if (small) strips(); else c.layer({ filter: "blur(" + (sy * .42 * Math.hypot(m.c, m.d)).toFixed(2) + "px)" }, strips); c.restore();
+  if (!soft) strips(); else c.layer({ filter: "blur(" + (sy * .42 * Math.hypot(m.c, m.d)).toFixed(2) + "px)" }, strips); c.restore();
 }
 // The car on the grid of its photo, 1092 x 510: the body, then its snow or its lights.
 function car(c, left, k, pic) {

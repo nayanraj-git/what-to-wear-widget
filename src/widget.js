@@ -111,35 +111,34 @@ const QUIET = { weight: "medium", color: SOFT };
 const right = { frameAlign: "trailing", textAlign: "trailing" };
 // A photo stands with its middle at x, y, in a frame with room for its shadow.
 const PAD = 12;
-// Motion: one soft spring with no bounce, quickest for the control under the finger. The light and the tabs stand still, the chosen
-// tab glides, and only the content fades. Inside a screen a piece keeps its id, so it glides to its new place.
-const QUICK = { curve: "smooth", duration: .14 }, EASE = { curve: "smooth", duration: .25 }, GLIDE = { curve: "smooth", duration: .35 };
-const FADE = { transition: "opacity", animation: EASE };
+// Motion: one curve for everything that a tap changes, so that all of it starts and lands together. It is the spring of iOS itself
+// with no bounce. Nothing flies or changes its size: what is new fades in where it belongs, and only the light in the tabs glides.
+const EASE = { curve: "smooth", duration: .24 }, FADE = { transition: "opacity", animation: EASE };
 const photo = (k, x, y, w, h, tag = "") => { const H = min(h, w / RATIO[k]), W = H * RATIO[k], pad = min(PAD, ceil(max(W, H) * .09) + 1), fw = ceil(W) + pad * 2, fh = ceil(H) + pad * 2;
   return Canvas({ key: "p-" + k + fw + "x" + fh, id: "p-" + k + tag, label: NAME[k], width: fw, height: fh, margin: -pad, offset: { x: x - fw / 2 + pad, y: y - fh / 2 + pad }, ...FADE }, c => paint(c, k, pad, pad, W, H)); };
 
 // Too cold and Too warm: a ring with one part for each tap that is left.
-function dial(d, which, x, y, size, hits) {
+function dial(d, which, x, y, size) {
   const cold = which === "cold", n = cold ? d.n : -d.n, max = cold ? d.up : d.down, can = cold ? d.next.up : d.next.down, lit = n > 0, ink = WHITE, o = { width: size - 4, height: size - 4, rotation: -90 }, at = { x: x + 2, y: y + 2 };
   return [
-    Array.from({ length: max }, (_, i) => [Circle({ ...o, trim: [(i + .06) / max, (i + .94) / max], lineWidth: 2.5, color: "#FFFFFF47", offset: at }), Circle({ ...o, id: which + i, trim: [(i + .06) / max, i < n ? (i + .94) / max : (i + .0601) / max], lineWidth: 2.8, color: ink, opacity: i < n ? 1 : 0, offset: at, animation: EASE })]),
-    ZStack({ width: size - 13, height: size - 13, offset: { x: x + 6.5, y: y + 6.5 }, opacity: can || lit ? 1 : .45, animation: QUICK }, Icon(cold ? "snowflake" : "sun", { font: size * .46, weight: "semibold", color: WHITE, effect: { value: hits } })),
+    Array.from({ length: max }, (_, i) => [Circle({ ...o, trim: [(i + .06) / max, (i + .94) / max], lineWidth: 2.5, color: "#FFFFFF47", offset: at }), Circle({ ...o, id: which + i, trim: [(i + .06) / max, (i + .94) / max], lineWidth: 2.8, color: ink, opacity: i < n ? 1 : 0, offset: at, animation: EASE })]),
+    ZStack({ width: size - 13, height: size - 13, offset: { x: x + 6.5, y: y + 6.5 }, opacity: can || lit ? 1 : .45, animation: EASE }, Icon(cold ? "snowflake" : "sun", { font: size * .46, weight: "semibold", color: WHITE })),
   ];
 }
 // One material for every button: clear glass with the light on its upper edge. `lit` is its color, `v` how much of it shows.
-const glass = (width, height, radius, lit, v = 0, id) => [RoundedRectangle({ radius, width, height, fill: "#00000038" }), lit ? RoundedRectangle({ id, radius, width, height, fill: lit, opacity: v, animation: QUICK }) : null];
+const glass = (width, height, radius, lit, v = 0, id) => [RoundedRectangle({ radius, width, height, fill: "#00000038" }), lit ? RoundedRectangle({ id, radius, width, height, fill: lit, opacity: v, animation: EASE }) : null];
 // Two real buttons. What a finger lands on is inside the button, so iOS dims it at once.
 function bar(ctx, d, x, y, w, h, large) {
-  const hit = ctx.state.hit ?? [0, 0], gap = 8, kw = (w - gap) / 2, wide = kw > 120, low = !wide && h < 50;
+  const gap = 8, kw = (w - gap) / 2, wide = kw > 120, low = !wide && h < 50;
   return ["cold", "warm"].map((which, i) => { const cold = !i, can = cold ? d.next.up : d.next.down, v = max(0, cold ? d.n / (d.up || 1) : -d.n / (d.down || 1)), kx = x + i * (kw + gap), s = wide ? 32 : 28, word = cold ? "Too cold" : "Too warm", o = { weight: "semibold", color: can || v ? WHITE : "#FFFFFFB3" }, mid = { frameAlign: "center", textAlign: "center" };
     return press(kx, y, kw, h, word, cold ? "warmer" : "lighter", [
       glass(kw, h, 20, cold ? "#2F7BF0" : "#E07A1F", v ? .45 + .45 * v : 0, "wash" + i),
-      low && !large ? T(word, 4, 0, kw - 8, 13, { ...o, ...mid, height: h }) : dial(d, which, wide ? 7 : (kw - s) / 2, wide || large || low ? (h - s) / 2 : 5, s, hit[i]),
+      low && !large ? T(word, 4, 0, kw - 8, 13, { ...o, ...mid, height: h }) : dial(d, which, wide ? 7 : (kw - s) / 2, wide || large || low ? (h - s) / 2 : 5, s),
       wide ? T(word, 47, 0, kw - 51, large ? 22 : 15, { ...o, height: h, minScale: .7 }) : low || large ? null : T(word, 2, 34, kw - 4, kw < 80 ? 11 : 12, { ...o, ...mid })], true); });
 }
 // Wear, Week and Drive, always in the same place. The light behind the chosen one glides, and nothing else in the bar moves.
 const TABS = [["wear", "coat-hanger", "Wear", "Wear, selected"], ["week", "calendar-dots", "Week", "Week, selected"], ["car", "car-profile", "Drive", "Drive, selected"]];
-const tabs = (d, x, y) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), Capsule({ id: "pill", width: 42, height: 38, fill: "#FFFFFF38", offset: { x: 3 + 45 * TABS.findIndex(a => a[0] === d.view), y: 3 }, animation: GLIDE })),
+const tabs = (d, x, y) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), Capsule({ id: "pill", width: 42, height: 38, fill: "#FFFFFF38", offset: { x: 3 + 45 * TABS.findIndex(a => a[0] === d.view), y: 3 }, animation: EASE })),
   TABS.map(([k, icon, name, chosen], i) => press(x + 1.5 + i * 45, y, 45, 44, k === d.view ? chosen : name, k === "car" ? "drive" : k, Icon(icon, { font: 22, weight: "regular", color: WHITE, width: 45, height: 44 }), true, "capsule"))];
 // The hours still to come, with a dot for now, then the pieces that have their own hours.
 function dayLine(d, x, y, w) {
@@ -156,21 +155,21 @@ function falling(d, w, h, tick, x0 = 0, y0 = 0) {
 }
 
 function clothes(d, x, y, w, h) { // the whole outfit: the coat at the left, all the rest on a grid beside it. Never more than 8 pieces.
-  const all = ORDER.filter(k => d.worn.includes(k)), rest = all.filter(k => k !== d.big && !["jeans", "tee"].slice(0, max(0, all.length - 8)).includes(k)), n = rest.length, tall = h > 140, cols = tall ? (n > 4 ? 3 : 2) : n > 6 ? 4 : n > 4 ? 3 : 2, rows = ceil(n / cols), a = w * (tall ? .48 : n > 4 ? .38 : .5), cw = (w - a - 4) / cols, rh = h / rows;
-  return [photo(d.big, x + a / 2, y + h / 2, a - 4, h * .97), rest.map((k, i) => { const row = floor(i / cols), left = row === rows - 1 ? cols * rows - n : 0; return photo(k, x + a + 4 + cw * (i % cols + .5 + left / 2), y + rh * (row + .5), cw - 5, min(rh - 7, 96)); })];
+  const all = ORDER.filter(k => d.worn.includes(k)), rest = all.filter(k => k !== d.big && !["jeans", "tee"].slice(0, max(0, all.length - 8)).includes(k)), n = rest.length, tall = h > 140, cols = tall ? (n > 4 ? 3 : 2) : n > 6 ? 4 : n > 4 ? 3 : 2, rows = ceil(n / cols), a = w * (tall ? .48 : .4), cw = (w - a - 4) / cols, rh = h / rows;
+  return [photo(d.big, x + a / 2, y + h / 2, a - 4, h * .97), rest.map((k, i) => { const row = floor(i / cols), left = row === rows - 1 ? cols * rows - n : 0; return photo(k, x + a + 4 + cw * (i % cols + .5 + left / 2), y + rh * (row + .5), cw - 5, min(rh - 7, 96), "-" + n); })];
 }
 // One level, no back and no X. H is the height of the content: in a tab it ends over the bar, in a stack it is the whole widget.
 // A tap on the content shows more of the same: the names of the clothes, or the weather for the drive. It never opens an app.
 const more = (d, W, h, kids) => press(8, 8, W - 16, h - 8, d.more ? "Show less" : "Show more", "more", kids);
 function wearView(ctx, d, W, H) {
-  const small = W < 200, tall = H > 250, note = d.msg ? d.msg : d.fresh && d.did ? NAME[d.did[0]].replace(/ (coat|boots)$/, "") + " " + d.did[1].replace(/added|instead/, "on") : "", names = d.worn.length > 5;
+  const small = W < 200, tall = H > 250, note = d.msg ? d.msg : d.fresh && d.did ? NAME[d.did[0]].replace(/ (coat|boots)$/, "") + " " + d.did[1].replace(/added|instead/, "on") : "";
   // what the last tap did stands for a moment where the outfit is named
   const say = (x, y, w, size) => { const t = ORDER.filter(k => d.worn.includes(k)).map((k, i) => (i ? low(k) : NAME[k])).join(", ");
     return d.more && !note ? Text(t, { font: 13, weight: "semibold", color: WHITE, lineLimit: small ? 5 : tall ? 4 : 3, minScale: .7, width: small ? W - 30 : tall ? W - 136 : w, frameAlign: "leading", offset: { x, y: small ? y : tall ? 14 : y - 18 } })
-      : T(note || (small ? NAME[d.big] : d.two), x, y, w, size, { id: "say", weight: "bold", color: note ? (ctx.state.way > 0 ? "#8CC4FF" : "#FFC48A") : WHITE, contentTransition: "numericText", animation: EASE }); };
+      : T(note || (small ? NAME[d.big] : d.two), x, y, w, size, { id: "say", weight: "bold", color: note ? (ctx.state.way > 0 ? "#B9DCFF" : "#FFD9AE") : WHITE, animation: EASE }); };
   const temp = (x, y, w, o) => T(d.temp, x, y, w, 34, { weight: "light", contentTransition: "numericText", ...o }), feels = (d.eve ? "Tomorrow " : "Feels like ") + d.feel;
   if (small) return more(d, W, H, [d.more && !note ? null : photo(d.big, W - 35, 50, 46, 76), d.more && !note ? say(15, 13, 80, 13) : [temp(14, 11, 74), T(feels, 15, 51, 80, 13, QUIET), say(15, 69, 80, 13)]]);
-  if (!tall) { const x = names ? 178 : 190; return more(d, W, H, [temp(17, 11, 80), d.eve || names ? null : T("H:" + show(ctx, d.high) + "  L:" + show(ctx, d.low), 28 + d.temp.length * 19, 30, 96, 13, QUIET), d.more && !note ? null : T(feels, 18, 51, x - 26, 13, QUIET), say(18, 70, x - 26, 15), clothes(d, x, 9, W - x - 9, H - 12)]); }
+  if (!tall) { const x = 180; return more(d, W, H, [temp(17, 11, 80), d.eve ? null : T("H:" + show(ctx, d.high) + "  L:" + show(ctx, d.low), 28 + d.temp.length * 19, 30, 150 - d.temp.length * 19, 13, QUIET), d.more && !note ? null : T(feels, 18, 51, x - 26, 13, QUIET), say(18, 70, x - 26, 15), clothes(d, x, 9, W - x - 9, H - 12)]); }
   const xl = H > 420, line = H - 36, stage = xl ? line - 112 : line - 8, top = 76;
   return more(d, W, H, [d.more && !note ? null : T(d.line, 18, 17, W - 122, 17, QUIET), say(18, 39, W - 122, 17), T(d.temp, W - 112, 10, 94, 44, { weight: "light", ...right, contentTransition: "numericText" }), d.more && !note ? null : T(feels, W - 122, 61, 104, 13, { ...QUIET, ...right }),
     clothes(d, 14, top, W - 28, stage - top), xl ? curve(d.hours.filter((_, i) => i % 3 === 0).map(r => r.f), 18, stage + 16, W - 36, 72) : null, dayLine(d, 18, line, W - 36)]);
@@ -280,7 +279,7 @@ widget = {
     option: { title: "Screen", type: "list", choices: ["All", "Wear", "Today", "Week", "Drive", "All, walking", "Wear, walking", "Today, walking", "Week, walking"], default: "All" },
   },
   perSettings: ["place", "missing", "t0", "off", "t", "f", "b", "c", "uv", "p", "sun", "at", "sf", "sd"],
-  initialState: { tune: 0, face: "", more: "", drives: [], quiet: 0, hit: [0, 0], way: 1, touched: 0, noted: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
+  initialState: { tune: 0, face: "", more: "", drives: [], quiet: 0, way: 1, touched: 0, noted: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
   refreshMinutes: 30,
   async load(ctx) {
     const s = ctx.state, typed = String(settingsOf(ctx).location || "").trim(); let lat, lon, place = "";
@@ -299,7 +298,7 @@ widget = {
     Object.assign(s, { t0: h.time[0], off: j.utc_offset_seconds || 0, place, missing: false, t: h.temperature_2m.map(t => one(t ?? 0)), f: feel.map(x => one(x[0])), b: feel.map(x => x[1]), c: h.time.map((_, i) => v("weather_code", i, 0)), uv: h.time.map((_, i) => round(v("uv_index", i, 0))), p: h.time.map((_, i) => v("precipitation_probability", i, 100)), sf: h.time.map((_, i) => v("snowfall", i, null)), sd: h.time.map((_, i) => v("snow_depth", i, null)), sun: (j.daily?.sunrise ?? []).map((r, i) => [r, j.daily.sunset[i]]), at: ctx.now });
   },
   render(ctx) {
-    const d = facts(ctx), W = ctx.width, H = ctx.height, m = ctx.state.msg; d.fresh = ctx.now - (ctx.state.noted || 0) < 6e3; if (m && d.fresh && !d.none) d.msg = m > 0 ? "Warmest" : d.lo <= -10 ? "Keep it on" : "Lightest";
+    const d = facts(ctx), W = ctx.width, H = ctx.height, m = ctx.state.msg; d.fresh = ctx.now - (ctx.state.noted || 0) < 3e5; if (m && d.fresh && !d.none) d.msg = m > 0 ? "Warmest" : d.lo <= -10 ? "Keep it on" : "Lightest";
     const small = W < 200, tall = H > 250, inner = d.view === "wear" ? H - (small ? 66 : 60) : small || d.only ? H - 8 : H - 60;
     const sky = skyOf(d), page = (id, ...kids) => ZStack({ id: "page-" + id, align: "topLeading", frameAlign: "topLeading", width: W, height: H, ...FADE }, kids);
     return ZStack({ align: "topLeading", fullBleed: true, containerBackground: { mesh: SKY[sky].split(" ").map(x => "#" + x) }, color: WHITE },
@@ -308,10 +307,10 @@ widget = {
         : [page(d.view, d.view === "wear" && !ctx.largeText ? falling(d, W * (tall ? 1 : .42), tall ? 120 : 84, d.hour, tall ? 0 : W * .57, tall ? 84 : 8) : null, d.view === "day" ? dayView(ctx, d, W, inner) : ctx.largeText && d.view !== "week" ? largeView(ctx, d, W, inner) : d.view === "week" ? weekView(ctx, d, W, inner) : d.car ? carView(ctx, d, W, inner) : wearView(ctx, d, W, inner)),
           small || d.only ? (d.view === "wear" ? bar(ctx, d, 8, H - (small ? 62 : 52), W - 16, small ? 54 : 44, ctx.largeText) : null) : [tabs(d, 8, H - 52), page("aside-" + d.view, aside(ctx, d, 154, H - 52, W - 162))]]);
   },
-  // Right after a tap nothing is made ready but the outfit's name, which comes back after 7 seconds: each version more is drawn
-  // while the person waits. The next load, within the half hour, makes the hours to come.
+  // Right after a tap nothing else is made ready: each version more would be drawn while the person waits. What the tap did stays
+  // named for 5 minutes. The next load, within the half hour, makes the hours to come.
   timeline(ctx) { const h = floor(ctx.now / 36e5), s = ctx.state, ago = ctx.now - (s.touched || 0);
-    return ago < 6e4 ? (ctx.now - (s.noted || 0) < 6e3 ? [{ at: ctx.now + 7e3, state: { msg: 0 } }] : []) : [1, 2, 3, 4, 5].map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "", more: "" } })); },
+    return ago < 6e4 ? [] : [1, 2, 3, 4, 5].map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "", more: "" } })); },
   leftOut: { small: ["week", "drive"] }, // a small widget shows the clothes. As "Week" or "Drive" it shows that alone
   actions: {
     async wear(ctx) { const d = facts(ctx); if (d.lead) ctx.state.quiet = d.today; go(ctx, "wear"); },
@@ -334,7 +333,7 @@ widget = {
   },
 };
 const go = (ctx, face) => Object.assign(ctx.state, { face, more: "", msg: 0, touched: ctx.now });
-function step(ctx, by) { const d = facts(ctx), s = ctx.state, [a, b] = s.hit ?? [0, 0]; s.hit = by > 0 ? [a + 1, b] : [a, b + 1]; s.way = by; s.more = 0; s.touched = s.noted = ctx.now; if (d.none) return; if (by > 0 ? d.next.up : d.next.down) { s.tune = d.n + by; s.msg = 0; } else s.msg = by; }
+function step(ctx, by) { const d = facts(ctx), s = ctx.state; s.way = by; s.more = 0; s.touched = s.noted = ctx.now; if (d.none) return; if (by > 0 ? d.next.up : d.next.down) { s.tune = d.n + by; s.msg = 0; } else s.msg = by; }
 
 // ---- one-color icons for the Lock Screen: each is cut from its photo by tools/glyphs.py. Two letters are one point on a grid of 90.
 //@@CUTS
