@@ -136,10 +136,13 @@ function bar(ctx, d, x, y, w, h, large) {
       low && !large ? T(word, 4, 0, kw - 8, 13, { ...o, ...mid, height: h }) : dial(d, which, wide ? 7 : (kw - s) / 2, wide || large || low ? (h - s) / 2 : 5, s),
       wide ? T(word, 47, 0, kw - 51, large ? 22 : 15, { ...o, height: h, minScale: .7 }) : low || large ? null : T(word, 2, 34, kw - 4, kw < 80 ? 11 : 12, { ...o, ...mid })], true); });
 }
-// Wear, Week and Drive, always in the same place. The light behind the chosen one glides, and nothing else in the bar moves.
+// Wear, Week and Drive, always in the same place. The chosen sign grows a little, and nothing else in the bar moves.
 const TABS = [["wear", "coat-hanger", "Wear", "Wear, selected"], ["week", "calendar-dots", "Week", "Week, selected"], ["car", "car-profile", "Drive", "Drive, selected"]];
-const tabs = (d, x, y) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), Capsule({ id: "pill", width: 42, height: 38, fill: "#FFFFFF38", offset: { x: 3 + 45 * TABS.findIndex(a => a[0] === d.view), y: 3 }, animation: EASE })),
-  TABS.map(([k, icon, name, chosen], i) => press(x + 1.5 + i * 45, y, 45, 44, k === d.view ? chosen : name, k === "car" ? "drive" : k, Icon(icon, { font: 22, weight: "regular", color: WHITE, width: 45, height: 44 }), true, "capsule"))];
+// The light behind the chosen tab moves like a drop of water. It is nine drops of one solid color: they leave together, the largest
+// lands first and each smaller one a moment later, so that the light stretches, runs over and draws itself together again.
+const DROPS = Array.from({ length: 9 }, (_, i) => [33 + i * 9 / 8, 25 + i * 13 / 8, round(60 - i * 4) / 100]);
+const tabs = (d, x, y) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), DROPS.map(([width, height, duration], i) => Capsule({ id: "drop" + i, width, height, fill: mix("#FFFFFF", mix("#000000", "#" + SKY[skyOf(d)].split(" ")[4], .22), .24), offset: { x: 24 + 45 * TABS.findIndex(a => a[0] === d.view) - width / 2, y: 22 - height / 2 }, animation: { curve: i < 8 ? "smooth" : "snappy", duration } }))),
+  TABS.map(([k, icon, name, chosen], i) => press(x + 1.5 + i * 45, y, 45, 44, k === d.view ? chosen : name, k === "car" ? "drive" : k, Icon(icon, { font: 22, weight: "regular", color: WHITE, width: 45, height: 44, scale: k === d.view ? 1.06 : .94, opacity: k === d.view ? 1 : .82, animation: { curve: "snappy", duration: .36 } }), true, "capsule"))];
 // The hours still to come, with a dot for now, then the pieces that have their own hours.
 function dayLine(d, x, y, w) {
   const n = d.hours.length, dot = d.eve ? null : d.at * w;
