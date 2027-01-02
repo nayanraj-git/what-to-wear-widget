@@ -140,12 +140,13 @@ function bar(ctx, d, x, y, w, h, large) {
 }
 // Wear, Week and Drive, always in the same place. The chosen sign grows a little, and nothing else in the bar moves.
 const TABS = [["wear", "coat-hanger", "Wear", "Wear, selected"], ["week", "calendar-dots", "Week", "Week, selected"], ["car", "car-profile", "Drive", "Drive, selected"]];
-// The light behind the chosen tab flows over in three steps, with place and width alone. Right after a tap it runs to the new tab, a little
-// thinner, with a tail that still holds on to the old one. Then the tail shortens, and then it is drawn in and the light lands softly.
-// iOS may drop a step that comes too soon after the tap, and may be late with one. With three, a dropped one still leaves a tail to
-// see, and a late one never leaves the light lying over the whole bar. Counted from the drawing, in ms.
-const FLOW = [280, 520], spot = name => TABS.findIndex(a => a[0] === name);
-const tabs = (d, x, y, from, tail, a = spot(d.shown), b = from < 0 ? a : a + (from - a) * tail, thin = a === b ? 0 : 5 * tail) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), Capsule({ id: "pill", width: 42 + 45 * max(a - b, b - a), height: 38 - thin, fill: "#FFFFFF3D", offset: { x: 3 + 45 * min(a, b), y: 3 + thin / 2 }, animation: thin ? { curve: "easeOut", duration: .26 } : { curve: "smooth", duration: .36 } })),
+// The light behind the chosen tab flows over in ONE change. A recording of a real iPhone showed that iOS draws the widget again about
+// 0.65 seconds after each tap, shows timeline steps up to a second late, and plays every change with the same spring. So a flow made of
+// steps ran twice and out of time. This one needs no steps: the light is a line with round ends, 4 long in each state, but it is a small
+// part of a wide frame (136) or all of a narrow one (4), by turns. On the way both are half way, and a half times a half of 136 is long:
+// the light stretches from tab to tab and is round again as it lands.
+const spot = name => TABS.findIndex(a => a[0] === name);
+const tabs = (d, x, y, wide, w = wide ? 136 : 4, part = 2 / w) => [ZStack({ align: "topLeading", width: 138, height: 44, clip: "capsule", offset: { x, y } }, glass(138, 44, 22), Path({ id: "pill", d: [["M", 0, .5], ["L", 1, .5]], trim: [.5 - part, .5 + part], width: w, height: 38, lineWidth: 38, lineCap: "round", color: "#FFFFFF3D", offset: { x: 24 + 45 * spot(d.shown) - w / 2, y: 3 } })),
   TABS.map(([k, icon, name, chosen], i) => press(x + 1.5 + i * 45, y, 45, 44, k === d.shown ? chosen : name, k === "car" ? "drive" : k, Icon(icon, { font: 22, style: k === d.shown ? "fill" : "regular", color: WHITE, width: 45, height: 44, scale: k === d.shown ? 1.06 : .94, opacity: k === d.shown ? 1 : .82 }), true, "capsule"))];
 // The hours still to come, with a dot for now, then the pieces that have their own hours.
 function dayLine(d, x, y, w) {
@@ -176,7 +177,7 @@ function wearView(ctx, d, W, H) {
       : T(note || (small ? NAME[d.big] : d.two.replace(/leather | coat/, "")), x, y, w, size, { id: "say", weight: "bold", color: note ? (ctx.state.way > 0 ? "#B9DCFF" : "#FFD9AE") : WHITE }); };
   const temp = (x, y, w, o) => T(d.temp, x, y, w, 34, { weight: "light", contentTransition: "numericText", ...o }), feels = (d.eve ? "Tomorrow " : "Feels like ") + d.feel;
   if (small) return more(d, W, H, [d.unfolded && !note ? null : photo(d.big, W - 35, 50, 46, 76), d.unfolded && !note ? say(15, 13, 80, 13) : [temp(14, 11, 74), T(feels, 15, 51, 80, 13, QUIET), say(15, 69, 80, 13)]]);
-  if (!tall) { const x = 180; return more(d, W, H, [temp(17, 11, 80), d.eve ? null : T("H:" + show(ctx, d.high) + "  L:" + show(ctx, d.low), 28 + d.temp.length * 19, 30, 150 - d.temp.length * 19, 13, QUIET), d.unfolded && !note ? null : T(feels, 18, 51, x - 26, 13, QUIET), say(18, 70, x - 26, 15), clothes(d, x, 9, W - x - 9, H - 12)]); }
+  if (!tall) { const x = 180; return more(d, W, H, [temp(17, 11, 80), d.eve ? null : T("H:" + show(ctx, d.high) + "  L:" + show(ctx, d.low), 28 + d.temp.length * 19 - (d.temp === "1°" ? 8 : 0), 30, 150 - d.temp.length * 19, 13, QUIET), d.unfolded && !note ? null : T(feels, 18, 51, x - 26, 13, QUIET), say(18, 70, x - 26, 15), clothes(d, x, 9, W - x - 9, H - 12)]); }
   const xl = H > 420, line = H - 36, stage = xl ? line - 112 : line - 8, top = 76;
   return more(d, W, H, [d.unfolded && !note ? null : T(d.line, 18, 17, W - 122, 17, QUIET), say(18, 39, W - 122, 17), T(d.temp, W - 112, 10, 94, 44, { weight: "light", ...right, contentTransition: "numericText" }), d.unfolded && !note ? null : T(feels, W - 122, 61, 104, 13, { ...QUIET, ...right }),
     clothes(d, 14, top, W - 28, stage - top), xl ? curve(d.hours.filter((_, i) => i % 3 === 0).map(r => r.f), 18, stage + 16, W - 36, 72) : null, dayLine(d, 18, line, W - 36)]);
@@ -286,7 +287,7 @@ widget = {
     option: { title: "Screen", type: "list", choices: ["All", "Wear", "Today", "Week", "Drive", "All, walking", "Wear, walking", "Today, walking", "Week, walking"], default: "All" },
   },
   perSettings: ["place", "missing", "t0", "off", "t", "f", "b", "c", "uv", "p", "sun", "at", "sf", "sd"],
-  initialState: { tune: 0, from: -1, tail: .9, spark: 0, face: "", more: "", drives: [], quiet: 0, way: 1, touched: 0, noted: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
+  initialState: { tune: 0, wide: false, spark: 0, face: "", more: "", drives: [], quiet: 0, way: 1, touched: 0, noted: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
   refreshMinutes: 30,
   async load(ctx) {
     const s = ctx.state, typed = String(settingsOf(ctx).location || "").trim(); let lat, lon, place = "";
@@ -312,18 +313,19 @@ widget = {
       Canvas({ key: sky + W + "x" + H, id: "sky-" + sky, label: "The sky", ...FADE }, (c, w, h) => scene(c, w, h, sky)),
       d.blank ? [T(d.title, 18, 16, W - 36, ctx.largeText ? 24 : 17, { weight: "bold" }), T(ctx.state.missing ? "Check the spelling" : "No forecast yet", 18, ctx.largeText ? 50 : 40, W - 36, ctx.largeText ? 22 : 13, QUIET), ctx.largeText ? null : resting(ctx, W, H)]
         : [page(d.shown, d.shown === "wear" && !ctx.largeText ? falling(d, W * (tall ? 1 : .42), tall ? 120 : 84, d.hour, tall ? 0 : W * .57, tall ? 84 : 8) : null, d.shown === "day" ? dayView(ctx, d, W, inner) : ctx.largeText && d.shown !== "week" ? largeView(ctx, d, W, inner) : d.shown === "week" ? weekView(ctx, d, W, inner) : d.car ? carView(ctx, d, W, inner) : wearView(ctx, d, W, inner)),
-          small || d.alone ? (d.shown === "wear" ? bar(ctx, d, 8, H - (small ? 62 : 52), W - 16, small ? 54 : 44, ctx.largeText) : null) : [tabs(d, 8, H - 52, ctx.now - ctx.state.touched < 2e3 ? ctx.state.from : -1, ctx.state.tail || .9), page("aside-" + d.shown, aside(ctx, d, 154, H - 52, W - 162))]]);
+          small || d.alone ? (d.shown === "wear" ? bar(ctx, d, 8, H - (small ? 62 : 52), W - 16, small ? 54 : 44, ctx.largeText) : null) : [tabs(d, 8, H - 52, ctx.state.wide), page("aside-" + d.shown, aside(ctx, d, 154, H - 52, W - 162))]]);
   },
-  // What is made ready for the hours to come, for iOS may run nothing for a long while: each new hour, and after a tap also the steps of
-  // the light in the tabs, the end of what the tap said (5 minutes) and the way back to the first screen (15 minutes).
-  timeline(ctx) { const s = ctx.state, now = ctx.now, off = (s.off || 0) * 1e3, h = floor((now + off) / 36e5), at = (now - s.touched < 6e4 ? [1, 2] : [1, 2, 3, 4, 5]).map(n => (h + n) * 36e5 - off), flows = now - s.touched < 2e3 && s.from >= 0 && ctx.family !== "small" && s.from !== spot(facts(ctx).shown);
-    return [...(flows ? [{ at: now + FLOW[0], state: { tail: .45 } }, { at: now + FLOW[1], state: { from: -1 } }] : []), ...[(s.noted || 0) + 3e5, (s.touched || 0) + 9e5, ...at].filter((x, i, a) => x > now + 2e3 && a.indexOf(x) === i).sort((a, b) => a - b).map(at => ({ at }))]; },
+  // What is made ready for the hours to come, for iOS may run nothing for a long while: each new hour, the end of what a tap said (5
+  // minutes) and the way back to the first screen (15 minutes). Right at a tap nothing is made ready, so that the answer comes sooner: iOS asks
+  // again within a second, as the recording showed, and then gets it all.
+  timeline(ctx) { const s = ctx.state, now = ctx.now, off = (s.off || 0) * 1e3, h = floor((now + off) / 36e5), age = now - s.touched;
+    return age < 400 ? [] : [(s.noted || 0) + 3e5, (s.touched || 0) + 9e5, ...(age < 6e4 ? [1, 2] : [1, 2, 3, 4, 5]).map(n => (h + n) * 36e5 - off)].filter((x, i, a) => x > now + 2e3 && a.indexOf(x) === i).sort((a, b) => a - b).map(at => ({ at })); },
   leftOut: { small: ["week", "drive"] }, // a small widget shows the clothes. As "Week" or "Drive" it shows that alone
   actions: {
     async wear(ctx) { const d = facts(ctx); if (d.lead) ctx.state.quiet = d.today; go(ctx, "wear"); },
     async week(ctx) { go(ctx, "week"); },
     async drive(ctx) { const s = ctx.state, d = facts(ctx); go(ctx, "car"); if (!d.blank) s.drives = [...(s.drives ?? []), [d.today, d.hour]].slice(-16); },
-    async more(ctx) { const s = ctx.state, d = facts(ctx); if (!d.blank) s.face = d.alone ? d.face : d.shown; s.more = d.unfolded ? "" : d.shown; s.touched = ctx.now; s.from = -1; },
+    async more(ctx) { const s = ctx.state, d = facts(ctx); if (!d.blank) s.face = d.alone ? d.face : d.shown; s.more = d.unfolded ? "" : d.shown; s.touched = ctx.now; },
     async warmer(ctx) { step(ctx, 1); },
     async lighter(ctx) { step(ctx, -1); },
     async clear(ctx) { ctx.state.cleared = facts(ctx).today ?? 0; go(ctx, "car"); },
@@ -339,8 +341,8 @@ widget = {
     inline: ctx => { const d = facts(ctx); return Text(d.blank ? d.title : d.eve ? "Tomorrow: " + low(d.big) : NAME[d.big] + ", feels " + d.feel); },
   },
 };
-const go = (ctx, face, d = facts(ctx)) => Object.assign(ctx.state, { face: d.alone ? d.face : face, more: "", msg: 0, touched: ctx.now, tail: .9, from: d.alone || d.blank ? -1 : spot(d.shown) });
-function step(ctx, by) { const d = facts(ctx), s = ctx.state; s.way = by; s.spark ^= by > 0 ? 1 : 2; s.more = 0; s.from = -1; s.touched = s.noted = ctx.now; if (d.blank) return; if (by > 0 ? d.next.up : d.next.down) { s.tune = d.n + by; s.msg = 0; } else s.msg = by; }
+const go = (ctx, face, d = facts(ctx), s = ctx.state) => { if (!d.alone) { if (d.shown !== face) s.wide = !s.wide; s.face = face; } else s.face = d.face; Object.assign(s, { more: "", msg: 0, touched: ctx.now }); };
+function step(ctx, by) { const d = facts(ctx), s = ctx.state; s.way = by; s.spark ^= by > 0 ? 1 : 2; s.more = 0; s.touched = s.noted = ctx.now; if (d.blank) return; if (by > 0 ? d.next.up : d.next.down) { s.tune = d.n + by; s.msg = 0; } else s.msg = by; }
 
 // ---- one-color icons for the Lock Screen: each is cut from its photo by tools/glyphs.py. Two letters are one point on a grid of 90.
 //@@CUTS
