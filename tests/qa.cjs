@@ -96,7 +96,7 @@ function test(ctx,tag,o={}){let t;try{t=W.render(ctx)}catch(e){return fail("rend
   await has("17 at 7 AM, 31 at 3 PM",by(x=>[17+Math.max(0,14-Math.abs(x-15)*1.75),0,0]),["tee"],["hoodie","aviator","aviator2"]);
   await has("dry, up to 23",by(x=>[x>10&&x<18?23:14,0,0]),["tee"],["hoodie"]);
   // a tap draws its screen once, and no later version is made while the person waits
-  for(const a of["week","drive"]){mode={};reply=wx(4,3,10,7.8);const now=H0(0,13),st=structuredClone(W.initialState),c=mkctx(st,"medium",now,opts[0]);await W.load(c);await W.actions[a](c);ok("one drawing for a tap on "+a,W.timeline(c).length===0)}
+  for(const a of["week","drive"]){mode={};reply=wx(4,3,10,7.8);const now=H0(0,13),st=structuredClone(W.initialState),c=mkctx(st,"medium",now,opts[0]);await W.load(c);await W.actions[a](c);ok("a tap on "+a+" makes one step more, for the light in the tabs",W.timeline(c).length===1)}
   {mode={};reply=wx(4,3,10,7.8);const now=H0(0,13),st=structuredClone(W.initialState),c=mkctx(st,"medium",now,opts[0]);await W.load(c);const acts=()=>{const A=[];walk(W.render(c),x=>x.type==="Button"&&A.push(x.props.action));return A};ok("the week is one tap away in medium",acts().includes("week"));await W.actions.week(c);ok("the clothes and the drive are one tap away from the week",acts().includes("wear")&&acts().includes("drive"));await W.actions.wear(c);ok("and back",st.face==="wear")}
   // the week
   const days=(st,f,now,loc)=>{const T=texts(W.render(mkctx(st,f,now,opts[0])));return T.filter(x=>/^(Today|Sun|Mon|Tue|Wed|Thu|Fri|Sat)\.?$/.test(x))};
@@ -131,12 +131,14 @@ function test(ctx,tag,o={}){let t;try{t=W.render(ctx)}catch(e){return fail("rend
  {let moved=0,sizes=0,curves=new Set(),fly=0;for(const f in fams)for(const o of["All","Wear"])for(const w of[[-26,3],[-12,0],[-4,73],[-3,3],[3,63],[6,0],[14,3],[24,0]]){const s=await make(...w),n=H0(0,13),at=()=>{const m={};walk(W.render(mkctx(s,f,n,o)),x=>{const p=x.props;if(p.animation&&!/^(f\d|pill|drop|sheet)/.test(p.id||"")&&!(x.type==="Icon"&&p.scale)&&!(x.type==="RoundedRectangle"&&!p.id))curves.add(p.animation.curve+p.animation.duration);if(x.type==="Canvas"&&/^p-/.test(p.id||""))m[p.id]=[p.offset.x,p.offset.y,p.width,p.height].join()});return m};
    let A=at();for(const a of["lighter","lighter","lighter","warmer","warmer","warmer","warmer","warmer","warmer"]){await W.actions[a](mkctx(s,f,n,o));const B=at();for(const k in B)if(A[k]&&A[k]!==B[k])fly++;A=B}}
   ok("taps: no photo that stays on screen moves or changes size",!fly);ok("taps: no motion curve of its own",curves.size===0);
-  // the liquid light: with one and the same timing for every value it still swells halfway, stays round, keeps its center on the line and is the same at rest
-  let bad=0;const pill=(s,n,f)=>{let P;walk(W.render(mkctx(s,f,n,"All")),x=>{if(x.props.id==="pill")P=x.props});return P},spot=["wear","week","drive"],at=P=>({x:P.offset.x+P.width/2,y:P.offset.y+P.height/2,w:P.width*P.scale,h:P.height*P.scale});
-  for(const f of["medium","large"]){const s=await make(3,3),n=H0(0,13);let A=pill(s,n,f);for(const a of["week","drive","wear","drive","week","wear","wear"]){await W.actions[a](mkctx(s,f,n,"All"));const B=pill(s,n,f),b=at(B);
-   if(Math.abs(b.x-24-45*spot.indexOf(a))>.01||Math.abs(b.w-42)>.01||Math.abs(b.h-38)>.01||Math.abs(b.y-22)>.01)bad++;
-   const half=k=>(k(A)+k(B))/2,m=at({offset:{x:half(p=>p.offset.x),y:half(p=>p.offset.y)},width:half(p=>p.width),height:half(p=>p.height),scale:half(p=>p.scale)});if(m.w<42*1.3||m.w>42*1.36||Math.abs(m.y-22)>.01||Math.abs(m.x-(at(A).x+b.x)/2)>.01)bad++;A=B}}
-  ok("the light in the tabs swells on its way, with one timing for everything",!bad);
+  // the liquid light: after a tap it lies over the old tab and the new one, one version later it is gathered at the new one. No scale, always inside the bar
+  let bad=0;const pill=(s,n,f)=>{let P;walk(W.render(mkctx(s,f,n,"All")),x=>{if(x.props.id==="pill")P=x.props});return P},spot=["wear","week","drive"];
+  for(const f of["medium","large"]){const s=await make(3,3),n=H0(0,13);let was=0;for(const a of["week","drive","wear","drive","week","week","wear"]){const c=mkctx(s,f,n,"All"),to=spot.indexOf(a);await W.actions[a](c);const A=pill(s,n+200,f),L=W.timeline(mkctx(s,f,n+200,"All")),l=3+45*Math.min(was,to),w=42+45*Math.abs(was-to);
+   if(A.scale||Math.abs(A.offset.x-l)>.01||Math.abs(A.width-w)>.01||A.offset.x+A.width>135.01||Math.abs(A.offset.y+A.height/2-22)>.01)bad++;
+   if(L.length!==(was===to?0:1))bad++;const at=n+700;if(L[0]&&L[0].at!==at)bad++;const s2={...s,...(L[0]?.state||{})};for(const t of[at,n+5e3,n+6e4]){const B=pill(s2,t,f);if(Math.abs(B.offset.x-3-45*to)>.01||B.width!==42||B.height!==38)bad++}
+   if(W.timeline(mkctx(s,f,n+800,"All")).length)bad++;was=to}
+   for(const a of["warmer","more"]){await W.actions.wear(mkctx(s,f,n+9e3,"All"));await W.actions[a](mkctx(s,f,n+9100,"All"));if(W.timeline(mkctx(s,f,n+9200,"All")).length||pill(s,n+9200,f).width!==42)bad++}}
+  ok("the light in the tabs reaches over and gathers, and never stays long",!bad);
   // no curve or duration of its own anywhere: iOS animates each change by itself
   ok("motion is left to iOS",!/animation:/.test(fs.readFileSync(__dirname+"/../widget.js","utf8")));
   // the glow of a touch: not to be seen at rest, half there on the way

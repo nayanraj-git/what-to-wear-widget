@@ -140,9 +140,10 @@ function bar(ctx, d, x, y, w, h, large) {
 }
 // Wear, Week and Drive, always in the same place. The chosen sign grows a little, and nothing else in the bar moves.
 const TABS = [["wear", "coat-hanger", "Wear", "Wear, selected"], ["week", "calendar-dots", "Week", "Week, selected"], ["car", "car-profile", "Drive", "Drive, selected"]];
-// The light behind the chosen tab is one shape that glides. It swells on its way, as the lens in the tab bar of iOS does: each change of
-// tab swaps a full-size light for one a third as large, shown three times larger. Both look the same at rest, but not halfway.
-const tabs = (d, x, y, size, at = 24 + 45 * TABS.findIndex(a => a[0] === d.shown)) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), Capsule({ id: "pill", width: 42 / size, height: 38 / size, scale: size, fill: "#FFFFFF3D", offset: { x: at - 21 / size, y: 22 - 19 / size } })),
+// The light behind the chosen tab flows over in two steps, with place and width alone. Right after a tap it reaches from the old tab to
+// the new one, a little thinner, as water does. FLOW ms after the tap a second version lets go of the old tab, and it gathers at the new.
+const FLOW = 700, spot = name => TABS.findIndex(a => a[0] === name);
+const tabs = (d, x, y, from, a = spot(d.shown), b = from < 0 ? a : from, thin = a === b ? 0 : 4) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), Capsule({ id: "pill", width: 42 + 45 * max(a - b, b - a), height: 38 - thin, fill: "#FFFFFF3D", offset: { x: 3 + 45 * min(a, b), y: 3 + thin / 2 } })),
   TABS.map(([k, icon, name, chosen], i) => press(x + 1.5 + i * 45, y, 45, 44, k === d.shown ? chosen : name, k === "car" ? "drive" : k, Icon(icon, { font: 22, style: k === d.shown ? "fill" : "regular", color: WHITE, width: 45, height: 44, scale: k === d.shown ? 1.06 : .94, opacity: k === d.shown ? 1 : .82 }), true, "capsule"))];
 // The hours still to come, with a dot for now, then the pieces that have their own hours.
 function dayLine(d, x, y, w) {
@@ -283,7 +284,7 @@ widget = {
     option: { title: "Screen", type: "list", choices: ["All", "Wear", "Today", "Week", "Drive", "All, walking", "Wear, walking", "Today, walking", "Week, walking"], default: "All" },
   },
   perSettings: ["place", "missing", "t0", "off", "t", "f", "b", "c", "uv", "p", "sun", "at", "sf", "sd"],
-  initialState: { tune: 0, flip: false, spark: 0, face: "", more: "", drives: [], quiet: 0, way: 1, touched: 0, noted: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
+  initialState: { tune: 0, from: -1, spark: 0, face: "", more: "", drives: [], quiet: 0, way: 1, touched: 0, noted: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
   refreshMinutes: 30,
   async load(ctx) {
     const s = ctx.state, typed = String(settingsOf(ctx).location || "").trim(); let lat, lon, place = "";
@@ -309,18 +310,18 @@ widget = {
       Canvas({ key: sky + W + "x" + H, id: "sky-" + sky, label: "The sky", ...FADE }, (c, w, h) => scene(c, w, h, sky)),
       d.blank ? [T(d.title, 18, 16, W - 36, ctx.largeText ? 24 : 17, { weight: "bold" }), T(ctx.state.missing ? "Check the spelling" : "No forecast yet", 18, ctx.largeText ? 50 : 40, W - 36, ctx.largeText ? 22 : 13, QUIET), ctx.largeText ? null : resting(ctx, W, H)]
         : [page(d.shown, d.shown === "wear" && !ctx.largeText ? falling(d, W * (tall ? 1 : .42), tall ? 120 : 84, d.hour, tall ? 0 : W * .57, tall ? 84 : 8) : null, d.shown === "day" ? dayView(ctx, d, W, inner) : ctx.largeText && d.shown !== "week" ? largeView(ctx, d, W, inner) : d.shown === "week" ? weekView(ctx, d, W, inner) : d.car ? carView(ctx, d, W, inner) : wearView(ctx, d, W, inner)),
-          small || d.alone ? (d.shown === "wear" ? bar(ctx, d, 8, H - (small ? 62 : 52), W - 16, small ? 54 : 44, ctx.largeText) : null) : [tabs(d, 8, H - 52, ctx.state.flip ? 3 : 1), page("aside-" + d.shown, aside(ctx, d, 154, H - 52, W - 162))]]);
+          small || d.alone ? (d.shown === "wear" ? bar(ctx, d, 8, H - (small ? 62 : 52), W - 16, small ? 54 : 44, ctx.largeText) : null) : [tabs(d, 8, H - 52, ctx.now - ctx.state.touched < FLOW - 50 ? ctx.state.from : -1), page("aside-" + d.shown, aside(ctx, d, 154, H - 52, W - 162))]]);
   },
   // Right after a tap nothing else is made ready: each version more would be drawn while the person waits. What the tap did stays
   // named for 5 minutes. The next load, within the half hour, makes the hours to come.
   timeline(ctx) { const h = floor(ctx.now / 36e5), s = ctx.state, ago = ctx.now - (s.touched || 0);
-    return ago < 6e4 ? [] : [1, 2, 3, 4, 5].map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "", more: "" } })); },
+    return ago < 6e4 ? (ago < FLOW && s.from >= 0 && ctx.family !== "small" && s.from !== spot(facts(ctx).shown) ? [{ at: s.touched + FLOW, state: { from: -1 } }] : []) : [1, 2, 3, 4, 5].map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "", more: "" } })); },
   leftOut: { small: ["week", "drive"] }, // a small widget shows the clothes. As "Week" or "Drive" it shows that alone
   actions: {
     async wear(ctx) { const d = facts(ctx); if (d.lead) ctx.state.quiet = d.today; go(ctx, "wear"); },
     async week(ctx) { go(ctx, "week"); },
     async drive(ctx) { const s = ctx.state, d = facts(ctx); go(ctx, "car"); if (!d.blank) s.drives = [...(s.drives ?? []), [d.today, d.hour]].slice(-16); },
-    async more(ctx) { const s = ctx.state, d = facts(ctx); if (!d.alone && !d.blank) s.face = d.shown; s.more = d.unfolded ? "" : d.shown; s.touched = ctx.now; },
+    async more(ctx) { const s = ctx.state, d = facts(ctx); if (!d.alone && !d.blank) s.face = d.shown; s.more = d.unfolded ? "" : d.shown; s.touched = ctx.now; s.from = -1; },
     async warmer(ctx) { step(ctx, 1); },
     async lighter(ctx) { step(ctx, -1); },
     async clear(ctx) { ctx.state.cleared = facts(ctx).today ?? 0; go(ctx, "car"); },
@@ -336,8 +337,8 @@ widget = {
     inline: ctx => { const d = facts(ctx); return Text(d.blank ? d.title : d.eve ? "Tomorrow: " + low(d.big) : NAME[d.big] + ", feels " + d.feel); },
   },
 };
-const go = (ctx, face) => Object.assign(ctx.state, { face, more: "", msg: 0, touched: ctx.now, flip: !ctx.state.flip });
-function step(ctx, by) { const d = facts(ctx), s = ctx.state; s.way = by; s.spark ^= by > 0 ? 1 : 2; s.more = 0; s.touched = s.noted = ctx.now; if (d.blank) return; if (by > 0 ? d.next.up : d.next.down) { s.tune = d.n + by; s.msg = 0; } else s.msg = by; }
+const go = (ctx, face, d = facts(ctx)) => Object.assign(ctx.state, { face, more: "", msg: 0, touched: ctx.now, from: d.alone || d.blank ? -1 : spot(d.shown) });
+function step(ctx, by) { const d = facts(ctx), s = ctx.state; s.way = by; s.spark ^= by > 0 ? 1 : 2; s.more = 0; s.from = -1; s.touched = s.noted = ctx.now; if (d.blank) return; if (by > 0 ? d.next.up : d.next.down) { s.tune = d.n + by; s.msg = 0; } else s.msg = by; }
 
 // ---- one-color icons for the Lock Screen: each is cut from its photo by tools/glyphs.py. Two letters are one point on a grid of 90.
 //@@CUTS
