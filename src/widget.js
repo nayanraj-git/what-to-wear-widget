@@ -91,7 +91,7 @@ function facts(ctx) {
 
 // ---- the sky: a soft mesh of six colors, left and right, from top to bottom, by the time of day and by what the day brings.
 // It is the widget's own background, so iOS can take it away on a clear or tinted Home Screen.
-const SKY = { night: "0A1028 101A3C 15214A 1E2C60 263A70 33437E", morning: "234A8C 2F5596 4F5C98 6E6296 8A6484 9C6A70", afternoon: "15468F 1A519B 1F589F 2662A4 2B659F 32699B", evening: "222C62 33346E 533F74 6E4870 8C5060 9E5A4C", dull: "37465B 43536A 48586E 526379 526276 5B6B80", dark: "10151F 181F2D 1E2737 273144 2E394D 3A465C", rain: "243145 2E3D53 34445B 3E4F67 465870 50637B", snow: "3E5270 4A5F7E 4F6482 596D89 54677F 5A6C83" };
+const SKY = { night: "0A1028 101A3C 15214A 1E2C60 263A70 33437E", morning: "21457F 2A4B88 464F86 5E5383 755273 805760", afternoon: "15468F 1A519B 1F589F 2662A4 2B659F 32699B", evening: "222C62 33346E 533F74 6E4870 8C5060 94533F", dull: "37465B 43536A 48586E 526379 526276 5B6B80", dark: "10151F 181F2D 1E2737 273144 2E394D 3A465C", rain: "243145 2E3D53 34445B 3E4F67 465870 50637B", snow: "3E5270 4A5F7E 4F6482 52667F 52657D 586A81" };
 const skyOf = d => { const clear = d.blank || (!d.falling && /sun/.test(d.sky[1])); return d.part === "night" ? (clear ? "night" : "dark") : d.falling === "snow" ? "snow" : d.falling === "rain" || d.falling === "ice" ? "rain" : clear ? d.part : "dull"; };
 // What is in it, very quiet: stars on a clear night, a little sun at the corner by day, and else a few long soft clouds.
 function scene(c, w, h, sky) {
@@ -140,11 +140,12 @@ function bar(ctx, d, x, y, w, h, large) {
 }
 // Wear, Week and Drive, always in the same place. The chosen sign grows a little, and nothing else in the bar moves.
 const TABS = [["wear", "coat-hanger", "Wear", "Wear, selected"], ["week", "calendar-dots", "Week", "Week, selected"], ["car", "car-profile", "Drive", "Drive, selected"]];
-// The light behind the chosen tab flows over in two steps, with place and width alone. Right after a tap it runs to the new tab, fast at
-// first and a little thinner, with a tail behind it that reaches nearly halfway back. FLOW ms after that is drawn, a second version draws
-// the tail in, and the light lands softly. iOS can be late with the second one: the light is at the new tab by then. Counted from the drawing, not from the tap: a slow start must not eat the first step.
-const FLOW = 200, spot = name => TABS.findIndex(a => a[0] === name);
-const tabs = (d, x, y, from, a = spot(d.shown), b = from < 0 ? a : a + (from - a) * .45, thin = a === b ? 0 : 4) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), Capsule({ id: "pill", width: 42 + 45 * max(a - b, b - a), height: 38 - thin, fill: "#FFFFFF3D", offset: { x: 3 + 45 * min(a, b), y: 3 + thin / 2 }, animation: thin ? { curve: "easeOut", duration: .2 } : { curve: "snappy", duration: .34 } })),
+// The light behind the chosen tab flows over in three steps, with place and width alone. Right after a tap it runs to the new tab, a little
+// thinner, with a tail that still holds on to the old one. Then the tail shortens, and then it is drawn in and the light lands softly.
+// iOS may drop a step that comes too soon after the tap, and may be late with one. With three, a dropped one still leaves a tail to
+// see, and a late one never leaves the light lying over the whole bar. Counted from the drawing, in ms.
+const FLOW = [280, 520], spot = name => TABS.findIndex(a => a[0] === name);
+const tabs = (d, x, y, from, tail, a = spot(d.shown), b = from < 0 ? a : a + (from - a) * tail, thin = a === b ? 0 : 5 * tail) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), Capsule({ id: "pill", width: 42 + 45 * max(a - b, b - a), height: 38 - thin, fill: "#FFFFFF3D", offset: { x: 3 + 45 * min(a, b), y: 3 + thin / 2 }, animation: thin ? { curve: "easeOut", duration: .26 } : { curve: "smooth", duration: .36 } })),
   TABS.map(([k, icon, name, chosen], i) => press(x + 1.5 + i * 45, y, 45, 44, k === d.shown ? chosen : name, k === "car" ? "drive" : k, Icon(icon, { font: 22, style: k === d.shown ? "fill" : "regular", color: WHITE, width: 45, height: 44, scale: k === d.shown ? 1.06 : .94, opacity: k === d.shown ? 1 : .82 }), true, "capsule"))];
 // The hours still to come, with a dot for now, then the pieces that have their own hours.
 function dayLine(d, x, y, w) {
@@ -172,7 +173,7 @@ function wearView(ctx, d, W, H) {
   // what the last tap did stands for a moment where the outfit is named
   const say = (x, y, w, size) => { const t = ORDER.filter(k => d.worn.includes(k)).map((k, i) => (i ? low(k) : NAME[k])).join(", ");
     return d.unfolded && !note ? Text(t, { font: 13, weight: "semibold", color: WHITE, lineLimit: small ? 5 : tall ? 4 : 3, minScale: .7, width: small ? W - 30 : tall ? W - 136 : w, frameAlign: "leading", offset: { x, y: small ? y : tall ? 14 : y - 18 } })
-      : T(note || (small ? NAME[d.big] : d.two), x, y, w, size, { id: "say", weight: "bold", color: note ? (ctx.state.way > 0 ? "#B9DCFF" : "#FFD9AE") : WHITE }); };
+      : T(note || (small ? NAME[d.big] : d.two.replace(/leather | coat/, "")), x, y, w, size, { id: "say", weight: "bold", color: note ? (ctx.state.way > 0 ? "#B9DCFF" : "#FFD9AE") : WHITE }); };
   const temp = (x, y, w, o) => T(d.temp, x, y, w, 34, { weight: "light", contentTransition: "numericText", ...o }), feels = (d.eve ? "Tomorrow " : "Feels like ") + d.feel;
   if (small) return more(d, W, H, [d.unfolded && !note ? null : photo(d.big, W - 35, 50, 46, 76), d.unfolded && !note ? say(15, 13, 80, 13) : [temp(14, 11, 74), T(feels, 15, 51, 80, 13, QUIET), say(15, 69, 80, 13)]]);
   if (!tall) { const x = 180; return more(d, W, H, [temp(17, 11, 80), d.eve ? null : T("H:" + show(ctx, d.high) + "  L:" + show(ctx, d.low), 28 + d.temp.length * 19, 30, 150 - d.temp.length * 19, 13, QUIET), d.unfolded && !note ? null : T(feels, 18, 51, x - 26, 13, QUIET), say(18, 70, x - 26, 15), clothes(d, x, 9, W - x - 9, H - 12)]); }
@@ -198,7 +199,7 @@ function weekDays(ctx, d, count) { // the days to come, each with its main piece
 }
 function weekView(ctx, d, W, H) {
   const tall = H > 250, days = weekDays(ctx, d, W < 200 ? 3 : tall ? 7 : 5), lo = min(...days.map(x => x.lo)), hi = max(...days.map(x => x.hi)), n = days.length, mids = { frameAlign: "center", textAlign: "center" }, cw = (W - 20) / n, rh = min(64, (H - 22) / n), full = H > 140;
-  const icon = (f, x, y, w, h, font = 18) => Icon(f.sky[1], { font, style: "fill", color: f.sky[1] === "sun" ? "#FFD35C" : WHITE, width: w, height: h, offset: { x, y }, label: f.sky[0] }), wet = (f, x, y, w) => f.pop ? T(f.pop + "%", x, y, w, 12, { weight: "semibold", color: "#C4E7FF", ...mids }) : null;
+  const icon = (f, x, y, w, h, font = 18) => Icon(f.sky[1], { font, style: "fill", color: f.sky[1] === "sun" ? "#FFD35C" : WHITE, width: w, height: h, offset: { x, y }, label: f.sky[0] }), wet = (f, x, y, w) => f.pop ? T(f.pop + "%", x, y, w, 12, { weight: "semibold", color: "#DDF1FF", ...mids }) : null;
   return more(d, W, H, ctx.largeText ? days.slice(0, tall ? 7 : full ? 3 : 2).map((x, i) => T(x.name + "  " + show(ctx, x.hi) + "  " + NAME[x.f.big], 18, 14 + i * 40, W - 36, 22, { weight: "bold" }))
     : days.map((x, i) => { const y = 14 + i * rh, X = 10 + i * cw, span = hi - lo || 1, name = (x, y, w, o) => T(NAME[days[i].f.big], x, y, w, tall ? 13 : 11, { ...QUIET, ...o }); return tall
       ? [T(x.name, 18, y, 44, 15, { weight: "semibold", height: rh }), i ? Rectangle({ width: W - 36, height: .5, fill: "#FFFFFF2E", offset: { x: 18, y } }) : null, icon(x.f, 65, y, 26, x.f.pop ? rh - 12 : rh), wet(x.f, 60, y + rh - 17, 36), photo(x.f.big, 117, y + rh / 2, 36, rh - 8, i), name(141, y, 64, { height: rh }), T(show(ctx, x.lo), 204, y, 32, 15, { ...QUIET, height: rh, ...right }),
@@ -233,7 +234,7 @@ function dayView(ctx, d, W, H) {
   const all = ORDER.filter(k => d.worn.includes(k)).slice(0, small ? 4 : 8), rail = (x, y, w, list, tag, c = min(h + 4, (w - 8) / list.length), x0 = x + (w - c * list.length) / 2) => [Capsule({ id: "rail" + tag, width: w, height: h, fill: "#FFFFFF26", offset: { x, y } }), list.map((k, i) => photo(k, x0 + c * (i + .5), y + h / 2, c - 5, h - 8, tag))], rest = top + rows.length * (h + 8);
   return more(d, W, H, [small ? Text(title, { ...o, font: 14, lineLimit: 2, width: W - 30, offset: { x: 15, y: 14 } }) : [T(title, 18, 15, W - 122, 17, { weight: "semibold" }), T(note, W - 102, 18, 84, 13, { weight: "medium", color: SOFT, ...right })], tall ? T(d.line, 18, 38, W - 36, 13, QUIET) : null,
     points.map((x, i) => { const at = 10 + i * cw, sky = x.wet ? "cloud-" + (x.wet.kind === "ice" ? "rain" : x.wet.kind) : x.c > 2 ? "cloud" : x.night ? "moon" : x.c === 2 ? "cloud-sun" : "sun";
-      return [T(!i && !d.eve && d.hour > 5 ? "Now" : hourName(ctx, x.h), at, y, cw, 13, { ...QUIET, ...mids }), Icon(sky, { font: 20, style: "fill", color: sky === "sun" ? "#FFD35C" : WHITE, width: cw, height: 22, offset: { x: at, y: y + (tall ? 20 : 17) }, label: "Sky" }), tall && x.p ? T(x.p + "%", at, y + 43, cw, 12, { weight: "semibold", color: "#C4E7FF", ...mids }) : null, T(value(x), at, y + (tall ? points.some(x => x.p) ? 62 : 50 : 42), cw, tall ? 17 : 15, { weight: "semibold", ...mids, contentTransition: "numericText" })]; }),
+      return [T(!i && !d.eve && d.hour > 5 ? "Now" : hourName(ctx, x.h), at, y, cw, 13, { ...QUIET, ...mids }), Icon(sky, { font: 20, style: "fill", color: sky === "sun" ? "#FFD35C" : WHITE, width: cw, height: 22, offset: { x: at, y: y + (tall ? 20 : 17) }, label: "Sky" }), tall && x.p ? T(x.p + "%", at, y + 43, cw, 12, { weight: "semibold", color: "#DDF1FF", ...mids }) : null, T(value(x), at, y + (tall ? points.some(x => x.p) ? 62 : 50 : 42), cw, tall ? 17 : 15, { weight: "semibold", ...mids, contentTransition: "numericText" })]; }),
     rows.map((row, j) => row.map(g => rail(13 + g.a * cw, top + j * (h + 8), (g.b - g.a) * cw - 6, g.k, g.k[0] + g.a))),
     tall ? clothes(d, 14, rest, W - 28, H - rest - 8) : rows.length ? null : rail(13, top, W - 26, all, "all")]);
 }
@@ -243,7 +244,7 @@ function resting(ctx, W, H) { // before the first forecast: the clothes are ther
   const y = 76, h = H - y - 20, p = min(h / 3 / 1.25, 100); return [photo("parka", W * .32, y + h / 2, W * .54, min(h * .84, 300)), ["toque", "boots", "gloves"].map((k, i) => photo(k, W * .78, y + h * (i + .5) / 3, 116, p))];
 }
 function carView(ctx, d, W, H) { // H as above. The car stands at the right, with the advice over its hood.
-  const small = W < 200, tall = H > 250, full = H > 140, h = small ? (full && !d.canClear ? 100 : 72) : tall ? 160 : full ? (d.canClear ? 132 : 150) : 107, k = h / 510, y = tall ? H * .55 - h * .86 : H - h - (small ? (d.canClear && full ? 60 : 34) : full ? 6 : 0), left = small || tall ? (W - h * 1092 / 510) / 2 : W - 10 - 1018 * k;
+  const small = W < 200, tall = H > 250, full = H > 140, h = small ? (!full ? 72 : d.canClear ? 62 : 100) : tall ? 160 : full ? (d.canClear ? 132 : 150) : 107, k = h / 510, y = tall ? H * .55 - h * .86 : H - h - (small ? (d.canClear && full ? 64 : 34) : full ? 6 : 0), left = small || tall ? (W - h * 1092 / 510) / 2 : W - 10 - 1018 * k;
   const pic = Canvas({ key: d.pic + W + "x" + h, id: d.pic, label: d.pic === "car-snow" ? "Your car under snow" : d.pic === "car-lights" ? "Your car with its lights on" : "Your car", width: W, height: h, offset: { x: 0, y }, ...FADE }, c => car(c, left, k, d.pic));
   const feels = d.temp + ", feels like " + d.feel, clear = d.alone || small, wide = W - 36 - (d.canClear && clear && !small ? 98 : 0);
   const head = small ? Text(d.road[0], { font: 14, weight: "bold", color: WHITE, lineLimit: 2, width: W - 30, frameAlign: "leading", offset: { x: 15, y: 11 } }) : [T(d.road[0], 18, 14, full ? wide : 178, 17, { weight: "bold" }), T(d.unfolded && !tall ? feels : d.lead && !d.face && !d.alone ? d.two : d.road[1], 18, 37, full ? wide : 128, 13, { ...QUIET, lineLimit: full ? 1 : 2 })];
@@ -256,7 +257,7 @@ const clearButton = (x, y, w, h, font) => press(x, y, w, h, "Clear snow", "clear
 // What stands beside the tabs: the one thing to do or to know on this screen.
 function aside(ctx, d, x, y, w) {
   if (d.shown === "wear") return bar(ctx, d, x, y, w, 44, ctx.largeText);
-  if (d.shown === "car" && d.canClear) return clearButton(x, y, w, 44, 15);
+  if (d.shown === "car" && d.canClear) return clearButton(x, y, w, 44, ctx.largeText ? 22 : 15);
   const wet = d.shown === "week" && weekDays(ctx, d, 7).find(v => v.f.pop);
   // it takes a tap like the screen over it: a finger beside the tabs never opens the app
   return press(x, y, w, 44, d.unfolded ? "Show less" : "Show more", "more", ctx.largeText ? [] : [T(d.shown === "car" ? d.line : wet ? wet.f.pop + "% " + wet.f.sky[0].split(" ").pop().toLowerCase() + (wet.name === "Today" ? " today" : " on " + wet.name) : "No rain or snow ahead", 0, 0, w - 10, 13, { ...QUIET, height: 44, ...right })], true);
@@ -285,7 +286,7 @@ widget = {
     option: { title: "Screen", type: "list", choices: ["All", "Wear", "Today", "Week", "Drive", "All, walking", "Wear, walking", "Today, walking", "Week, walking"], default: "All" },
   },
   perSettings: ["place", "missing", "t0", "off", "t", "f", "b", "c", "uv", "p", "sun", "at", "sf", "sd"],
-  initialState: { tune: 0, from: -1, spark: 0, face: "", more: "", drives: [], quiet: 0, way: 1, touched: 0, noted: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
+  initialState: { tune: 0, from: -1, tail: .9, spark: 0, face: "", more: "", drives: [], quiet: 0, way: 1, touched: 0, noted: 0, msg: 0, cleared: 0, place: "", missing: false, t0: 0, off: 0, t: [], f: [], b: [], c: [], uv: [], p: [], sun: [], at: 0 },
   refreshMinutes: 30,
   async load(ctx) {
     const s = ctx.state, typed = String(settingsOf(ctx).location || "").trim(); let lat, lon, place = "";
@@ -311,18 +312,18 @@ widget = {
       Canvas({ key: sky + W + "x" + H, id: "sky-" + sky, label: "The sky", ...FADE }, (c, w, h) => scene(c, w, h, sky)),
       d.blank ? [T(d.title, 18, 16, W - 36, ctx.largeText ? 24 : 17, { weight: "bold" }), T(ctx.state.missing ? "Check the spelling" : "No forecast yet", 18, ctx.largeText ? 50 : 40, W - 36, ctx.largeText ? 22 : 13, QUIET), ctx.largeText ? null : resting(ctx, W, H)]
         : [page(d.shown, d.shown === "wear" && !ctx.largeText ? falling(d, W * (tall ? 1 : .42), tall ? 120 : 84, d.hour, tall ? 0 : W * .57, tall ? 84 : 8) : null, d.shown === "day" ? dayView(ctx, d, W, inner) : ctx.largeText && d.shown !== "week" ? largeView(ctx, d, W, inner) : d.shown === "week" ? weekView(ctx, d, W, inner) : d.car ? carView(ctx, d, W, inner) : wearView(ctx, d, W, inner)),
-          small || d.alone ? (d.shown === "wear" ? bar(ctx, d, 8, H - (small ? 62 : 52), W - 16, small ? 54 : 44, ctx.largeText) : null) : [tabs(d, 8, H - 52, ctx.now - ctx.state.touched < 2e3 ? ctx.state.from : -1), page("aside-" + d.shown, aside(ctx, d, 154, H - 52, W - 162))]]);
+          small || d.alone ? (d.shown === "wear" ? bar(ctx, d, 8, H - (small ? 62 : 52), W - 16, small ? 54 : 44, ctx.largeText) : null) : [tabs(d, 8, H - 52, ctx.now - ctx.state.touched < 2e3 ? ctx.state.from : -1, ctx.state.tail || .9), page("aside-" + d.shown, aside(ctx, d, 154, H - 52, W - 162))]]);
   },
-  // Right after a tap nothing else is made ready: each version more would be drawn while the person waits. What the tap did stays
-  // named for 5 minutes. The next load, within the half hour, makes the hours to come.
-  timeline(ctx) { const h = floor(ctx.now / 36e5), s = ctx.state, ago = ctx.now - (s.touched || 0);
-    return ago < 6e4 ? (ago < 2e3 && s.from >= 0 && ctx.family !== "small" && s.from !== spot(facts(ctx).shown) ? [{ at: ctx.now + FLOW, state: { from: -1 } }] : []) : [1, 2, 3, 4, 5].map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "", more: "" } })); },
+  // What is made ready for the hours to come, for iOS may run nothing for a long while: each new hour, and after a tap also the steps of
+  // the light in the tabs, the end of what the tap said (5 minutes) and the way back to the first screen (15 minutes).
+  timeline(ctx) { const s = ctx.state, now = ctx.now, off = (s.off || 0) * 1e3, h = floor((now + off) / 36e5), at = (now - s.touched < 6e4 ? [1, 2] : [1, 2, 3, 4, 5]).map(n => (h + n) * 36e5 - off), flows = now - s.touched < 2e3 && s.from >= 0 && ctx.family !== "small" && s.from !== spot(facts(ctx).shown);
+    return [...(flows ? [{ at: now + FLOW[0], state: { tail: .45 } }, { at: now + FLOW[1], state: { from: -1 } }] : []), ...[(s.noted || 0) + 3e5, (s.touched || 0) + 9e5, ...at].filter((x, i, a) => x > now + 2e3 && a.indexOf(x) === i).sort((a, b) => a - b).map(at => ({ at }))]; },
   leftOut: { small: ["week", "drive"] }, // a small widget shows the clothes. As "Week" or "Drive" it shows that alone
   actions: {
     async wear(ctx) { const d = facts(ctx); if (d.lead) ctx.state.quiet = d.today; go(ctx, "wear"); },
     async week(ctx) { go(ctx, "week"); },
     async drive(ctx) { const s = ctx.state, d = facts(ctx); go(ctx, "car"); if (!d.blank) s.drives = [...(s.drives ?? []), [d.today, d.hour]].slice(-16); },
-    async more(ctx) { const s = ctx.state, d = facts(ctx); if (!d.alone && !d.blank) s.face = d.shown; s.more = d.unfolded ? "" : d.shown; s.touched = ctx.now; s.from = -1; },
+    async more(ctx) { const s = ctx.state, d = facts(ctx); if (!d.blank) s.face = d.alone ? d.face : d.shown; s.more = d.unfolded ? "" : d.shown; s.touched = ctx.now; s.from = -1; },
     async warmer(ctx) { step(ctx, 1); },
     async lighter(ctx) { step(ctx, -1); },
     async clear(ctx) { ctx.state.cleared = facts(ctx).today ?? 0; go(ctx, "car"); },
@@ -338,7 +339,7 @@ widget = {
     inline: ctx => { const d = facts(ctx); return Text(d.blank ? d.title : d.eve ? "Tomorrow: " + low(d.big) : NAME[d.big] + ", feels " + d.feel); },
   },
 };
-const go = (ctx, face, d = facts(ctx)) => Object.assign(ctx.state, { face, more: "", msg: 0, touched: ctx.now, from: d.alone || d.blank ? -1 : spot(d.shown) });
+const go = (ctx, face, d = facts(ctx)) => Object.assign(ctx.state, { face: d.alone ? d.face : face, more: "", msg: 0, touched: ctx.now, tail: .9, from: d.alone || d.blank ? -1 : spot(d.shown) });
 function step(ctx, by) { const d = facts(ctx), s = ctx.state; s.way = by; s.spark ^= by > 0 ? 1 : 2; s.more = 0; s.from = -1; s.touched = s.noted = ctx.now; if (d.blank) return; if (by > 0 ? d.next.up : d.next.down) { s.tune = d.n + by; s.msg = 0; } else s.msg = by; }
 
 // ---- one-color icons for the Lock Screen: each is cut from its photo by tools/glyphs.py. Two letters are one point on a grid of 90.
