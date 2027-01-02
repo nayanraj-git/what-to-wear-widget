@@ -140,10 +140,11 @@ function bar(ctx, d, x, y, w, h, large) {
 }
 // Wear, Week and Drive, always in the same place. The chosen sign grows a little, and nothing else in the bar moves.
 const TABS = [["wear", "coat-hanger", "Wear", "Wear, selected"], ["week", "calendar-dots", "Week", "Week, selected"], ["car", "car-profile", "Drive", "Drive, selected"]];
-// The light behind the chosen tab flows over in two steps, with place and width alone. Right after a tap it reaches from the old tab to
-// the new one, a little thinner, as water does. FLOW ms after the tap a second version lets go of the old tab, and it gathers at the new.
-const FLOW = 700, spot = name => TABS.findIndex(a => a[0] === name);
-const tabs = (d, x, y, from, a = spot(d.shown), b = from < 0 ? a : from, thin = a === b ? 0 : 4) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), Capsule({ id: "pill", width: 42 + 45 * max(a - b, b - a), height: 38 - thin, fill: "#FFFFFF3D", offset: { x: 3 + 45 * min(a, b), y: 3 + thin / 2 } })),
+// The light behind the chosen tab flows over in two steps, with place and width alone. Right after a tap it runs to the new tab, fast at
+// first and a little thinner, with a tail behind it that reaches nearly halfway back. FLOW ms after that is drawn, a second version draws
+// the tail in, and the light lands softly. iOS can be late with the second one: the light is at the new tab by then. Counted from the drawing, not from the tap: a slow start must not eat the first step.
+const FLOW = 200, spot = name => TABS.findIndex(a => a[0] === name);
+const tabs = (d, x, y, from, a = spot(d.shown), b = from < 0 ? a : a + (from - a) * .45, thin = a === b ? 0 : 4) => [ZStack({ align: "topLeading", width: 138, height: 44, offset: { x, y } }, glass(138, 44, 22), Capsule({ id: "pill", width: 42 + 45 * max(a - b, b - a), height: 38 - thin, fill: "#FFFFFF3D", offset: { x: 3 + 45 * min(a, b), y: 3 + thin / 2 }, animation: thin ? { curve: "easeOut", duration: .2 } : { curve: "snappy", duration: .34 } })),
   TABS.map(([k, icon, name, chosen], i) => press(x + 1.5 + i * 45, y, 45, 44, k === d.shown ? chosen : name, k === "car" ? "drive" : k, Icon(icon, { font: 22, style: k === d.shown ? "fill" : "regular", color: WHITE, width: 45, height: 44, scale: k === d.shown ? 1.06 : .94, opacity: k === d.shown ? 1 : .82 }), true, "capsule"))];
 // The hours still to come, with a dot for now, then the pieces that have their own hours.
 function dayLine(d, x, y, w) {
@@ -310,12 +311,12 @@ widget = {
       Canvas({ key: sky + W + "x" + H, id: "sky-" + sky, label: "The sky", ...FADE }, (c, w, h) => scene(c, w, h, sky)),
       d.blank ? [T(d.title, 18, 16, W - 36, ctx.largeText ? 24 : 17, { weight: "bold" }), T(ctx.state.missing ? "Check the spelling" : "No forecast yet", 18, ctx.largeText ? 50 : 40, W - 36, ctx.largeText ? 22 : 13, QUIET), ctx.largeText ? null : resting(ctx, W, H)]
         : [page(d.shown, d.shown === "wear" && !ctx.largeText ? falling(d, W * (tall ? 1 : .42), tall ? 120 : 84, d.hour, tall ? 0 : W * .57, tall ? 84 : 8) : null, d.shown === "day" ? dayView(ctx, d, W, inner) : ctx.largeText && d.shown !== "week" ? largeView(ctx, d, W, inner) : d.shown === "week" ? weekView(ctx, d, W, inner) : d.car ? carView(ctx, d, W, inner) : wearView(ctx, d, W, inner)),
-          small || d.alone ? (d.shown === "wear" ? bar(ctx, d, 8, H - (small ? 62 : 52), W - 16, small ? 54 : 44, ctx.largeText) : null) : [tabs(d, 8, H - 52, ctx.now - ctx.state.touched < FLOW - 50 ? ctx.state.from : -1), page("aside-" + d.shown, aside(ctx, d, 154, H - 52, W - 162))]]);
+          small || d.alone ? (d.shown === "wear" ? bar(ctx, d, 8, H - (small ? 62 : 52), W - 16, small ? 54 : 44, ctx.largeText) : null) : [tabs(d, 8, H - 52, ctx.now - ctx.state.touched < 2e3 ? ctx.state.from : -1), page("aside-" + d.shown, aside(ctx, d, 154, H - 52, W - 162))]]);
   },
   // Right after a tap nothing else is made ready: each version more would be drawn while the person waits. What the tap did stays
   // named for 5 minutes. The next load, within the half hour, makes the hours to come.
   timeline(ctx) { const h = floor(ctx.now / 36e5), s = ctx.state, ago = ctx.now - (s.touched || 0);
-    return ago < 6e4 ? (ago < FLOW && s.from >= 0 && ctx.family !== "small" && s.from !== spot(facts(ctx).shown) ? [{ at: s.touched + FLOW, state: { from: -1 } }] : []) : [1, 2, 3, 4, 5].map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "", more: "" } })); },
+    return ago < 6e4 ? (ago < 2e3 && s.from >= 0 && ctx.family !== "small" && s.from !== spot(facts(ctx).shown) ? [{ at: ctx.now + FLOW, state: { from: -1 } }] : []) : [1, 2, 3, 4, 5].map(n => ({ at: (h + n) * 36e5, state: { msg: 0, face: "", more: "" } })); },
   leftOut: { small: ["week", "drive"] }, // a small widget shows the clothes. As "Week" or "Drive" it shows that alone
   actions: {
     async wear(ctx) { const d = facts(ctx); if (d.lead) ctx.state.quiet = d.today; go(ctx, "wear"); },
